@@ -193,12 +193,6 @@ export function PortalTecnico({ onCerrarSesion, usuario }: PortalTecnicoProps) {
               </span>
             </div>
 
-            <div className="hidden lg:flex items-center space-x-2 pl-4 border-l border-slate-200">
-              <span className="inline-flex items-center space-x-1.5 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded text-xs font-mono text-emerald-800 font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>En Línea • Taller TI FMO</span>
-              </span>
-            </div>
           </div>
 
           {/* Acciones Header y Perfil */}

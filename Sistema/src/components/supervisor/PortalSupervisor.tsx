@@ -5,7 +5,6 @@ import {
   Users,
   ShieldCheck,
   LogOut,
-  Bell,
   Menu,
   X,
   ChevronRight,
@@ -212,15 +211,6 @@ export function PortalSupervisor({ onCerrarSesion, usuario }: PortalSupervisorPr
               <span>Registrar Activo</span>
             </button>
 
-            {/* Campana con indicador */}
-            <button
-              type="button"
-              className="relative p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-              aria-label="Notificaciones"
-            >
-              <Bell className="w-4 h-4 text-slate-700" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-600 border border-white" />
-            </button>
 
             {/* Perfil */}
             <div className="flex items-center space-x-2.5 pl-2 border-l border-slate-200">
