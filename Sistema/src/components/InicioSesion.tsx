@@ -36,7 +36,7 @@ interface ProcesoVerificacion {
 const VERIFICACION_GMAIL_ACTIVA = false
 
 export function InicioSesion({ onLoginExitoso }: LoginProps) {
-  const [identificador, setIdentificador] = useState('ferromineragestionti@gmail.com')
+  const [identificador, setIdentificador] = useState('')
   const [password, setPassword] = useState('')
   const [mostrarPassword, setMostrarPassword] = useState(false)
   const [recordarEstacion, setRecordarEstacion] = useState(true)
