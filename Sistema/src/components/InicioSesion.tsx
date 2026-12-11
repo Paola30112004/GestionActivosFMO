@@ -729,7 +729,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                         required
                         value={identificador}
                         onChange={(e) => setIdentificador(e.target.value)}
-                        placeholder="Ej: ferromineragestionti@gmail.com o ficha TEC-24109"
+                        placeholder="Ej: usuario123@gmail.com o ficha: 12345"
                         className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all font-normal"
                       />
                     </div>

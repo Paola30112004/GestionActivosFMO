@@ -209,7 +209,7 @@ export function PortalTecnico({ onCerrarSesion, usuario }: PortalTecnicoProps) {
               className="hidden lg:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs cursor-pointer active:scale-95 transition-all"
             >
               <PackagePlus className="w-3.5 h-3.5" />
-              <span>+ Registrar Activo</span>
+              <span>Registrar Activo</span>
             </button>
 
             <div className="text-right hidden lg:block">
@@ -482,7 +482,7 @@ function DashboardTecnico({
       {/* Pie de Página Institucional */}
       <footer className="pt-2 pb-1 text-center space-y-1.5">
         <p className="text-[11px] text-slate-500 leading-relaxed">
-          © 2026 CVG Ferrominera Orinoco - Gerencia de Tecnología de la Información
+          © 2026 CVG Ferrominera Orinoco - Gerencia de Telematica
         </p>
         <div className="flex items-center justify-center space-x-4 text-[11px] font-bold text-slate-700">
           <span>Soporte Técnico</span>
