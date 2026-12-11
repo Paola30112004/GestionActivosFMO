@@ -1,0 +1,12 @@
+{
+  "name": "proyecto-final-fmo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "npm run dev --prefix Sistema",
+    "build": "npm run build --prefix Sistema",
+    "preview": "npm run preview --prefix Sistema",
+    "lint": "npm run lint --prefix Sistema"
+  }
+}
+

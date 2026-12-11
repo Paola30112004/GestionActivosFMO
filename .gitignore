@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+Sistema/node_modules/
+
+# Build outputs
+dist/
+Sistema/dist/
+dist-ssr/
+
+# Environment variables (no subir credenciales a GitHub)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.sw?

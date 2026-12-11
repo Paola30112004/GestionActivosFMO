@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Documento Técnico y Diccionario de Datos - CVG Ferrominera Orinoco</title>
+<style>
+  @page {
+    size: letter;
+    margin: 18mm 15mm 20mm 15mm;
+    @bottom-right {
+      content: "Página " counter(page);
+      font-size: 8pt;
+      color: #64748b;
+    }
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 10pt;
+    margin: 0;
+    padding: 0;
+  }
+  .header-banner {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: white;
+    padding: 24px 28px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  }
+  .header-banner h1 {
+    font-size: 19pt;
+    margin: 0 0 8px 0;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    border: none;
+    padding: 0;
+  }
+  .header-banner .subtitle {
+    font-size: 12pt;
+    color: #93c5fd;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+  .header-banner .meta-info {
+    font-size: 8.5pt;
+    color: #cbd5e1;
+    border-top: 1px solid rgba(255,255,255,0.2);
+    padding-top: 8px;
+  }
+  h2 {
+    color: #1e3a8a;
+    font-size: 13.5pt;
+    border-bottom: 2px solid #e2e8f0;
+    padding-bottom: 4px;
+    margin-top: 24px;
+    margin-bottom: 12px;
+    page-break-after: avoid;
+    font-weight: 700;
+  }
+  h3 {
+    color: #0f172a;
+    font-size: 11pt;
+    margin-top: 16px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+    font-weight: 600;
+  }
+  p {
+    margin: 0 0 10px 0;
+    text-align: justify;
+  }
+  ul {
+    margin: 0 0 12px 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 5px;
+    text-align: justify;
+  }
+  blockquote {
+    margin: 10px 0 12px 0;
+    padding: 10px 14px;
+    background-color: #f8fafc;
+    border-left: 4px solid #3b82f6;
+    color: #334155;
+    font-size: 9.5pt;
+    border-radius: 0 4px 4px 0;
+  }
+  .table-wrapper {
+    width: 100%;
+    margin: 12px 0 16px 0;
+    page-break-inside: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background-color: #1e3a8a;
+    color: #ffffff;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  tr:nth-child(even) {
+    background-color: #f8fafc;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    background-color: #f1f5f9;
+    color: #b91c1c;
+    padding: 1.5px 4px;
+    border-radius: 3px;
+    font-size: 8.2pt;
+    border: 1px solid #e2e8f0;
+  }
+  hr {
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    margin: 20px 0;
+  }
+  .callout {
+    padding: 10px 14px;
+    margin: 12px 0;
+    border-radius: 4px;
+    font-size: 9.5pt;
+  }
+  .callout-important {
+    background-color: #eff6ff;
+    border-left: 4px solid #2563eb;
+    color: #1e40af;
+  }
+  .footer-note {
+    margin-top: 30px;
+    padding-top: 12px;
+    border-top: 1px solid #cbd5e1;
+    text-align: center;
+    font-size: 8.5pt;
+    color: #64748b;
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<p><div class="header-banner"><h1>Documento Técnico y Diccionario de Datos</h1><div class="subtitle">Sistema Web de Gestión de Activos TI — CVG Ferrominera Orinoco</div><div class="meta-info"><strong>Área:</strong> Gerencia de Informática / Pasantías de Ingeniería &nbsp;|&nbsp; <strong>Motor:</strong> PostgreSQL (Supabase)</div></div></p>
+
+<hr/>
+
+<h2>1. Arquitectura de Datos y Motor Relacional</h2>
+
+<p>El sistema de gestión de activos TI fundamenta su capa de persistencia sobre <strong>PostgreSQL 15</strong>, aprovisionado como servicio gestionado a través de la plataforma <strong>Supabase</strong>. La elección de este motor relacional responde a criterios técnicos de robustez, escalabilidad y alineación con los requerimientos no funcionales del proyecto:</p>
+
+<ul><li><strong>Identificadores universales (UUID v4).</strong> Se adoptaron claves primarias de tipo <code>uuid</code> generadas mediante la función nativa <code>gen_random_uuid()</code> en todas las tablas del esquema. Esta decisión elimina la predictibilidad secuencial inherente a los tipos <code>SERIAL</code> o <code>BIGSERIAL</code>, reduce la superficie de ataque por enumeración de recursos (<em>Insecure Direct Object Reference — IDOR</em>) y garantiza la unicidad global de los registros sin dependencia de secuencias centralizadas, lo cual facilita eventuales escenarios de replicación o migración de datos entre entornos.</li>
+
+<li><strong>Normalización relacional.</strong> El modelo físico se diseñó conforme a la <strong>Tercera Forma Normal (3FN)</strong>. Las entidades de dominio —perfiles de usuario, trabajadores custodios, equipos de TI, asignaciones, documentos de actas, historial de estados y registros de auditoría— se encuentran debidamente separadas en tablas independientes, conectadas exclusivamente mediante claves foráneas. Esta normalización elimina las anomalías de inserción, actualización y eliminación, y permite que cada tabla posea un propósito semántico claramente delimitado dentro del dominio de negocio.</li>
+
+<li><strong>Control de concurrencia multiversión (MVCC).</strong> PostgreSQL implementa de forma nativa el modelo <em>Multi-Version Concurrency Control</em>, el cual permite que múltiples transacciones de lectura y escritura se ejecuten simultáneamente sin bloqueos mutuos. Este mecanismo resulta especialmente pertinente en un entorno multiusuario donde varios técnicos pueden registrar asignaciones, cambios de estado y cargas documentales de forma concurrente.</li>
+
+<li><strong>Integridad referencial declarativa.</strong> Todas las relaciones entre tablas se encuentran protegidas mediante restricciones de clave foránea (<code>FOREIGN KEY</code>) con la acción por defecto <code>NO ACTION</code> / <code>RESTRICT</code>, lo cual impide la generación de registros huérfanos. Es decir, no es posible eliminar un equipo que posea asignaciones activas, ni un custodio que figure como responsable de una custodia vigente, preservando en todo momento la consistencia del grafo relacional.</li></ul>
+
+<hr/>
+
+<h2>2. Diccionario de Datos (Modelo Físico)</h2>
+
+<p>A continuación se documenta cada una de las tablas que componen el modelo físico del sistema, detallando la semántica de sus campos, los tipos de datos empleados y las restricciones declaradas.</p>
+
+<hr/>
+
+<h3>2.1 Tabla <code>perfiles_usuarios</code></h3>
+
+<blockquote><strong>Propósito:</strong> Almacena el perfil operativo de cada usuario autenticado del sistema. Actúa como extensión de la tabla interna <code>auth.users</code> de Supabase, vinculándose a ella mediante una clave foránea sobre el campo <code>id</code>. Cada registro representa a un técnico o supervisor habilitado para operar dentro de la plataforma, y contiene la información de identificación, el rol asignado y el estado de activación de la cuenta.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK, FK</td><td><code>NOT NULL</code>, referencia a <code>auth.users(id)</code></td><td>Identificador único del usuario; coincide con el <code>id</code> generado por el módulo de autenticación de Supabase (<code>auth.users</code>).</td></tr>
+<tr><td><code>nombre_completo</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Nombre completo del usuario del sistema (nombre y apellidos).</td></tr>
+<tr><td><code>ficha_tecnico</code></td><td><code>varchar</code></td><td>UQ</td><td><code>UNIQUE</code></td><td>Número de ficha institucional asignado al técnico dentro de CVG Ferrominera Orinoco. Admite valores nulos para supervisores que no posean ficha técnica.</td></tr>
+<tr><td><code>rol</code></td><td><code>rol_usuario</code> (ENUM)</td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT 'TECNICO'</code></td><td>Rol del usuario dentro del sistema. Los valores permitidos del tipo enumerado son <code>TECNICO</code> y <code>SUPERVISOR</code>. Determina los permisos y las vistas accesibles en la interfaz.</td></tr>
+<tr><td><code>activo</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT true</code></td><td>Indicador de estado de la cuenta. Permite la desactivación lógica de un usuario sin eliminarlo del sistema, preservando la trazabilidad de las operaciones históricas realizadas por dicho usuario.</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la creación del registro, con zona horaria. Generada automáticamente por el motor de base de datos.</td></tr>
+<tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la última modificación del registro. Se actualiza mediante trigger o lógica de aplicación al modificar cualquier campo del perfil.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.2 Tabla <code>trabajadores_custodios</code></h3>
+
+<blockquote><strong>Propósito:</strong> Registra la información de los trabajadores de CVG Ferrominera Orinoco que actúan como custodios de los equipos de TI. Estos trabajadores no son usuarios del sistema; representan al personal de las distintas gerencias de la empresa que recibe en custodia los activos tecnológicos. La tabla constituye el catálogo maestro de custodios, desacoplado de la autenticación del sistema.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único del trabajador custodio, generado automáticamente.</td></tr>
+<tr><td><code>ficha</code></td><td><code>varchar</code></td><td>UQ</td><td><code>NOT NULL</code>, <code>UNIQUE</code></td><td>Número de ficha institucional del trabajador dentro de la empresa. Actúa como identificador natural y no admite duplicados.</td></tr>
+<tr><td><code>nombre_completo</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Nombre completo del trabajador custodio (nombre y apellidos).</td></tr>
+<tr><td><code>gerencia</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Denominación de la gerencia o unidad organizativa a la que pertenece el trabajador (e.g., <em>Gerencia de Informática</em>, <em>Gerencia de Mantenimiento</em>).</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la creación del registro.</td></tr>
+<tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la última actualización del registro.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.3 Tabla <code>equipos_ti</code></h3>
+
+<blockquote><strong>Propósito:</strong> Constituye el inventario central de activos tecnológicos administrados por la Gerencia de Informática. Cada registro representa un equipo físico de TI (escritorio, portátil, impresora, entre otros) con su información de identificación, clasificación, estado operativo actual e identificador QR único. Esta tabla es la entidad nuclear del sistema, sobre la cual gravitan las asignaciones, los documentos y el historial de estados.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único del equipo de TI, generado automáticamente.</td></tr>
+<tr><td><code>serial</code></td><td><code>varchar</code></td><td>UQ</td><td><code>NOT NULL</code>, <code>UNIQUE</code></td><td>Número de serie del fabricante. Actúa como identificador natural único del equipo y no admite duplicados dentro del sistema.</td></tr>
+<tr><td><code>codigo_bien_nacional</code></td><td><code>varchar</code></td><td>UQ</td><td><code>UNIQUE</code></td><td>Código de Bien Nacional asignado al activo por la administración pública venezolana. Admite valores nulos para equipos pendientes de codificación.</td></tr>
+<tr><td><code>tipo</code></td><td><code>tipo_equipo</code> (ENUM)</td><td>—</td><td><code>NOT NULL</code></td><td>Clasificación del equipo según su tipología. Los valores del tipo enumerado incluyen categorías como <code>DESKTOP</code>, <code>LAPTOP</code>, <code>IMPRESORA</code>, entre otros definidos por el dominio de negocio.</td></tr>
+<tr><td><code>marca</code></td><td><code>varchar</code></td><td>—</td><td><code>NOT NULL</code></td><td>Marca comercial del fabricante del equipo (e.g., <em>Dell</em>, <em>HP</em>, <em>Lenovo</em>).</td></tr>
+<tr><td><code>modelo</code></td><td><code>varchar</code></td><td>—</td><td>—</td><td>Modelo específico del equipo. Admite valores nulos para equipos cuyo modelo no se encuentra identificado en el chasis o la etiqueta del fabricante.</td></tr>
+<tr><td><code>estado_actual</code></td><td><code>estado_operativo</code> (ENUM)</td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT 'DISPONIBLE_TALLER'</code></td><td>Estado operativo vigente del equipo. Los valores del tipo enumerado representan los estados del ciclo de vida del activo: <code>DISPONIBLE_TALLER</code>, <code>ASIGNADO</code>, <code>EN_REPARACION</code>, <code>DADO_DE_BAJA</code>, entre otros.</td></tr>
+<tr><td><code>qr_identificador</code></td><td><code>text</code></td><td>UQ</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()::text</code>, <code>UNIQUE</code></td><td>Cadena única destinada a la codificación en etiquetas QR adheridas físicamente al equipo. Se genera automáticamente como un UUID convertido a texto, garantizando la unicidad y la imposibilidad de predicción.</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la creación del registro en el sistema.</td></tr>
+<tr><td><code>updated_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la última modificación del registro.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.4 Tabla <code>asignaciones</code></h3>
+
+<blockquote><strong>Propósito:</strong> Registra cada evento de asignación (entrega en custodia) de un equipo de TI a un trabajador de la empresa. Constituye la tabla transaccional central del sistema, vinculando un equipo (<code>equipo_id</code>) con un custodio (<code>custodio_id</code>) bajo la responsabilidad de un técnico ejecutor (<code>tecnico_id</code>). Además, registra los periféricos incluidos en la entrega y controla la vigencia de la custodia mediante un indicador booleano.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único de la asignación.</td></tr>
+<tr><td><code>equipo_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>equipos_ti(id)</code></td><td>Identificador del equipo de TI asignado. Establece la relación con la tabla <code>equipos_ti</code>.</td></tr>
+<tr><td><code>custodio_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>trabajadores_custodios(id)</code></td><td>Identificador del trabajador que recibe el equipo en custodia. Establece la relación con la tabla <code>trabajadores_custodios</code>.</td></tr>
+<tr><td><code>tecnico_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>perfiles_usuarios(id)</code></td><td>Identificador del técnico que ejecuta y registra la asignación. Establece la relación con la tabla <code>perfiles_usuarios</code>.</td></tr>
+<tr><td><code>numero_solicitud</code></td><td><code>varchar</code></td><td>—</td><td><code>NOT NULL</code></td><td>Número del documento de solicitud que origina la asignación (correlativo del proceso administrativo interno).</td></tr>
+<tr><td><code>fecha_entrega</code></td><td><code>date</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT CURRENT_DATE</code></td><td>Fecha efectiva de entrega del equipo al custodio.</td></tr>
+<tr><td><code>fecha_devolucion</code></td><td><code>timestamptz</code></td><td>—</td><td>—</td><td>Marca temporal de la devolución del equipo. Un valor <code>NULL</code> indica que la custodia se encuentra vigente; un valor no nulo indica que el equipo ha sido devuelto.</td></tr>
+<tr><td><code>es_vigente</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT true</code></td><td>Indicador de vigencia de la asignación. <code>true</code> señala una custodia activa; <code>false</code> indica que la asignación fue cerrada (por devolución o reasignación).</td></tr>
+<tr><td><code>observaciones</code></td><td><code>text</code></td><td>—</td><td>—</td><td>Campo de texto libre para anotaciones complementarias del técnico sobre las condiciones de la entrega.</td></tr>
+<tr><td><code>inc_monitor</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un monitor como periférico asociado.</td></tr>
+<tr><td><code>inc_teclado</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un teclado.</td></tr>
+<tr><td><code>inc_mouse</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un ratón (<em>mouse</em>).</td></tr>
+<tr><td><code>inc_regulador</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un regulador de voltaje (UPS o protector).</td></tr>
+<tr><td><code>inc_bolso</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un bolso o maletín de transporte (aplicable a equipos portátiles).</td></tr>
+<tr><td><code>inc_disp_red</code></td><td><code>boolean</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT false</code></td><td>Indica si la asignación incluye un dispositivo de red (adaptador Wi-Fi, cable de red, etc.).</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la creación del registro de asignación.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.5 Tabla <code>documentos_actas</code></h3>
+
+<blockquote><strong>Propósito:</strong> Almacena los metadatos de los documentos PDF de actas de entrega y devolución asociados a cada asignación. El archivo físico reside en el servicio de almacenamiento de objetos de Supabase (bucket <code>actas-pdf</code>), mientras que esta tabla conserva la referencia al <em>storage path</em>, el nombre original del archivo, su tamaño y la identidad del usuario que realizó la carga. Se garantiza, mediante restricción <code>CHECK</code>, que el tamaño no exceda los 2 MB (2.097.152 bytes).</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único del registro documental.</td></tr>
+<tr><td><code>asignacion_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>asignaciones(id)</code></td><td>Identificador de la asignación a la que pertenece el documento.</td></tr>
+<tr><td><code>equipo_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>equipos_ti(id)</code></td><td>Identificador del equipo de TI asociado al acta. Permite consultas directas por equipo sin necesidad de un <code>JOIN</code> intermedio con <code>asignaciones</code>.</td></tr>
+<tr><td><code>storage_path</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Ruta completa del archivo dentro del bucket de Supabase Storage (e.g., <code>actas-pdf/2026/10/uuid-del-archivo.pdf</code>).</td></tr>
+<tr><td><code>nombre_archivo</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Nombre original del archivo tal como fue proporcionado por el usuario al momento de la carga.</td></tr>
+<tr><td><code>tamano_bytes</code></td><td><code>integer</code></td><td>—</td><td><code>NOT NULL</code>, <code>CHECK (tamano_bytes > 0 AND tamano_bytes <= 2097152)</code></td><td>Tamaño del archivo en bytes. La restricción <code>CHECK</code> garantiza que el valor sea positivo y no supere los 2 MB, alineándose con la política de almacenamiento definida en el bucket.</td></tr>
+<tr><td><code>subido_por</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>perfiles_usuarios(id)</code></td><td>Identificador del usuario que realizó la carga del documento. Establece trazabilidad sobre la autoría de cada archivo almacenado.</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la carga del documento en el sistema.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.6 Tabla <code>historial_estados_equipo</code></h3>
+
+<blockquote><strong>Propósito:</strong> Registra de manera inmutable cada transición de estado operativo de un equipo de TI. Cada vez que el campo <code>estado_actual</code> de la tabla <code>equipos_ti</code> se modifica, se inserta automáticamente un registro en esta tabla que captura el estado anterior, el estado nuevo, el motivo del cambio y la identidad del usuario responsable. Esta tabla constituye la bitácora de trazabilidad del ciclo de vida del activo.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único del registro de historial.</td></tr>
+<tr><td><code>equipo_id</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>equipos_ti(id)</code></td><td>Identificador del equipo cuyo estado ha cambiado.</td></tr>
+<tr><td><code>estado_anterior</code></td><td><code>estado_operativo</code> (ENUM)</td><td>—</td><td>—</td><td>Estado operativo previo al cambio. Admite <code>NULL</code> para el registro inicial del equipo (primera inserción), donde no existe un estado anterior.</td></tr>
+<tr><td><code>estado_nuevo</code></td><td><code>estado_operativo</code> (ENUM)</td><td>—</td><td><code>NOT NULL</code></td><td>Nuevo estado operativo asignado al equipo tras la transición.</td></tr>
+<tr><td><code>motivo</code></td><td><code>text</code></td><td>—</td><td><code>NOT NULL</code></td><td>Descripción textual del motivo que justifica el cambio de estado (e.g., <em>"Asignación al custodio Juan Pérez"</em>, <em>"Equipo dado de baja por daño irreparable"</em>).</td></tr>
+<tr><td><code>cambiado_por</code></td><td><code>uuid</code></td><td>FK</td><td><code>NOT NULL</code>, referencia a <code>perfiles_usuarios(id)</code></td><td>Identificador del usuario que ejecutó o autorizó el cambio de estado.</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal del momento exacto en que se registró la transición de estado.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h3>2.7 Tabla <code>logs_auditoria</code></h3>
+
+<blockquote><strong>Propósito:</strong> Constituye el registro de auditoría general del sistema. Captura de forma cronológica todas las operaciones significativas realizadas por los usuarios (creaciones, actualizaciones, asignaciones, cargas documentales, entre otras), almacenando la identidad del usuario, la acción ejecutada, la entidad y el registro afectado, así como un objeto JSON con los detalles específicos de la operación. Esta tabla es de solo inserción (<em>append-only</em>) y no admite modificaciones ni eliminaciones, en cumplimiento del Requerimiento No Funcional RNF05.</blockquote>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Campo</th><th>Tipo de Dato</th><th>Llave</th><th>Restricción (Constraints)</th><th>Descripción</th></tr></thead><tbody>
+<tr><td><code>id</code></td><td><code>uuid</code></td><td>PK</td><td><code>NOT NULL</code>, <code>DEFAULT gen_random_uuid()</code></td><td>Identificador único del registro de auditoría.</td></tr>
+<tr><td><code>usuario_id</code></td><td><code>uuid</code></td><td>FK</td><td>Referencia a <code>perfiles_usuarios(id)</code></td><td>Identificador del usuario que ejecutó la acción. Admite <code>NULL</code> para operaciones ejecutadas por procesos del sistema (triggers, funciones automáticas) que no se realizan en el contexto de un usuario autenticado.</td></tr>
+<tr><td><code>accion</code></td><td><code>varchar</code></td><td>—</td><td><code>NOT NULL</code></td><td>Etiqueta descriptiva de la acción ejecutada (e.g., <code>CREAR_EQUIPO</code>, <code>REGISTRAR_ASIGNACION</code>, <code>SUBIR_ACTA</code>, <code>CAMBIAR_ESTADO</code>).</td></tr>
+<tr><td><code>entidad_afectada</code></td><td><code>varchar</code></td><td>—</td><td><code>NOT NULL</code></td><td>Nombre de la tabla o entidad de negocio sobre la cual se ejecutó la operación (e.g., <code>equipos_ti</code>, <code>asignaciones</code>).</td></tr>
+<tr><td><code>registro_id</code></td><td><code>uuid</code></td><td>—</td><td><code>NOT NULL</code></td><td>Identificador (<code>id</code>) del registro específico que fue creado o modificado por la operación auditada.</td></tr>
+<tr><td><code>detalles_json</code></td><td><code>jsonb</code></td><td>—</td><td>—</td><td>Objeto JSON binario que almacena los detalles granulares de la operación: valores anteriores y nuevos de los campos modificados, parámetros de entrada, o cualquier metadato contextual relevante. El uso de <code>jsonb</code> permite consultas indexadas sobre el contenido del objeto.</td></tr>
+<tr><td><code>created_at</code></td><td><code>timestamptz</code></td><td>—</td><td><code>NOT NULL</code>, <code>DEFAULT now()</code></td><td>Marca temporal de la creación del registro de auditoría.</td></tr>
+</tbody></table></div>
+
+<hr/>
+
+<h2>3. Lógica de Negocio y Reglas de Integridad (PL/pgSQL)</h2>
+
+<p>El sistema implementa reglas de negocio críticas directamente en la capa de base de datos mediante funciones almacenadas, triggers e índices especializados de PostgreSQL. Esta estrategia garantiza que las invariantes del dominio se cumplan independientemente del cliente que acceda a los datos (frontend, API REST o consultas directas), proporcionando una defensa en profundidad frente a inconsistencias.</p>
+
+<hr/>
+
+<h3>3.1 Índice Único Parcial: <code>idx_unica_asignacion_vigente</code></h3>
+
+<p>Se implementó un <strong>índice único parcial</strong> (<em>partial unique index</em>) sobre la tabla <code>asignaciones</code>, definido sobre la columna <code>equipo_id</code> con la condición filtrada <code>WHERE es_vigente = true</code>. Este índice constituye una restricción a nivel del motor de base de datos que impide, de forma categórica, que un mismo equipo de TI posea más de una asignación vigente en un instante dado.</p>
+
+<p><strong>Comportamiento:</strong> Cuando un técnico intenta insertar una nueva asignación con <code>es_vigente = true</code> para un equipo que ya posee otra asignación vigente, PostgreSQL rechaza la operación con un error de violación de unicidad. El índice únicamente considera los registros donde <code>es_vigente = true</code>, por lo cual un mismo equipo puede poseer múltiples asignaciones históricas (con <code>es_vigente = false</code>) sin conflicto alguno. Esta implementación materializa la regla de negocio de que <strong>un equipo solo puede tener un único custodio activo en cualquier momento</strong>.</p>
+
+<hr/>
+
+<h3>3.2 Procedimiento Almacenado: <code>registrar_asignacion_equipo</code></h3>
+
+<p>Se diseñó un procedimiento almacenado transaccional que encapsula la lógica completa de asignación de un equipo a un nuevo custodio. El procedimiento ejecuta las siguientes operaciones de forma atómica dentro de una única transacción:</p>
+
+<ul><li><strong>Cierre de la custodia previa.</strong> Si el equipo posee una asignación vigente (<code>es_vigente = true</code>), el procedimiento localiza dicho registro, establece el campo <code>es_vigente</code> a <code>false</code> y registra la <code>fecha_devolucion</code> con la marca temporal actual. De esta manera, la custodia anterior queda formalmente cerrada antes de proceder con la nueva asignación.</li>
+
+<li><strong>Transición del estado del equipo.</strong> El estado operativo del equipo (<code>estado_actual</code>) se actualiza para reflejar la nueva condición del activo (e.g., de <code>DISPONIBLE_TALLER</code> a <code>ASIGNADO</code>). Este cambio de estado se propaga automáticamente al historial mediante el trigger correspondiente (véase la sección 3.4).</li>
+
+<li><strong>Creación de la nueva asignación.</strong> Se inserta un nuevo registro en la tabla <code>asignaciones</code> con los datos del custodio receptor, el técnico ejecutor, el número de solicitud, los periféricos incluidos y las observaciones pertinentes. El campo <code>es_vigente</code> se establece en <code>true</code>.</li>
+
+<li><strong>Registro de auditoría.</strong> Se inserta un registro en la tabla <code>logs_auditoria</code> documentando la operación completa con los identificadores involucrados y los detalles de la transacción en formato JSON.</li></ul>
+
+<p>La atomicidad transaccional garantiza que, en caso de fallo en cualquiera de las operaciones anteriores, todas las modificaciones se revierten (<em>rollback</em>), preservando la consistencia del sistema.</p>
+
+<hr/>
+
+<h3>3.3 Triggers de Inmutabilidad (Protección contra <code>DELETE</code>)</h3>
+
+<p>En cumplimiento del <strong>Requerimiento No Funcional RNF05</strong> (trazabilidad y auditoría completa), se implementaron <strong>triggers de tipo <code>BEFORE DELETE</code></strong> sobre las tablas que contienen información de trazabilidad crítica, entre ellas <code>logs_auditoria</code>, <code>historial_estados_equipo</code>, <code>asignaciones</code>, <code>equipos_ti</code> y <code>documentos_actas</code>.</p>
+
+<p><strong>Comportamiento:</strong> Cada trigger intercepta cualquier intento de ejecución del comando <code>DELETE</code> sobre la tabla protegida y <strong>aborta la operación</strong> lanzando una excepción (<code>RAISE EXCEPTION</code>). El motor de base de datos devuelve un error al cliente, impidiendo la eliminación del registro. Esta restricción se aplica a todos los roles, incluidos los usuarios con privilegios administrativos, salvo que se desactive explícitamente el trigger (operación que requiere permisos de superusuario).</p>
+
+<p>Esta estrategia convierte las tablas protegidas en <strong>estructuras de solo inserción y actualización</strong> (<em>append-only / update-only</em>), garantizando que ningún registro histórico pueda ser eliminado y que la cadena de auditoría permanezca íntegra y completa a lo largo del tiempo.</p>
+
+<hr/>
+
+<h3>3.4 Trigger Automático de Historial de Estados</h3>
+
+<p>Se implementó un <strong>trigger de tipo <code>AFTER UPDATE</code></strong> sobre la tabla <code>equipos_ti</code>, configurado para activarse cuando el valor del campo <code>estado_actual</code> es modificado.</p>
+
+<p><strong>Comportamiento:</strong> Cuando se ejecuta una sentencia <code>UPDATE</code> sobre la tabla <code>equipos_ti</code> que altera el valor de la columna <code>estado_actual</code>, el trigger se dispara automáticamente y ejecuta una función PL/pgSQL que inserta un nuevo registro en la tabla <code>historial_estados_equipo</code>. El registro captura:</p>
+
+<ul><li>El identificador del equipo afectado (<code>equipo_id</code>).</li>
+<li>El valor anterior del estado (<code>estado_anterior</code>), obtenido de <code>OLD.estado_actual</code>.</li>
+<li>El nuevo valor del estado (<code>estado_nuevo</code>), obtenido de <code>NEW.estado_actual</code>.</li>
+<li>El motivo del cambio y la identidad del usuario que ejecutó la operación, obtenidos del contexto de la sesión o de los parámetros de la función invocadora.</li></ul>
+
+<p>Este mecanismo garantiza que <strong>toda transición de estado queda registrada de forma automática y sin intervención del código de la aplicación</strong>, proporcionando una trazabilidad completa del ciclo de vida de cada equipo de TI.</p>
+
+<hr/>
+
+<h2>4. Vistas del Sistema (Vistas SQL)</h2>
+
+<p>El sistema implementa vistas materializadas de consulta que desnormalizan la información almacenada en múltiples tablas para generar conjuntos de datos listos para su presentación y exportación en el frontend.</p>
+
+<hr/>
+
+<h3>4.1 Vista <code>vista_planilla_equipos_escritorio</code></h3>
+
+<p><strong>Propósito:</strong> Esta vista consolida la información de los equipos de tipo <strong>escritorio</strong> (<code>DESKTOP</code>) junto con sus asignaciones vigentes, los datos del custodio responsable y del técnico ejecutor, en una estructura tabular plana que replica exactamente los campos y la disposición del <strong>formulario físico impreso de control de equipos de escritorio</strong> utilizado por CVG Ferrominera Orinoco.</p>
+
+<p>La vista realiza operaciones de <code>JOIN</code> entre las tablas <code>equipos_ti</code>, <code>asignaciones</code>, <code>trabajadores_custodios</code> y <code>perfiles_usuarios</code>, filtrando exclusivamente los registros correspondientes a equipos de escritorio. Los campos resultantes incluyen el serial del equipo, el código de bien nacional, la marca, el modelo, la ficha y nombre del custodio, la gerencia de adscripción, los periféricos incluidos (monitor, teclado, mouse, regulador), la fecha de entrega, el número de solicitud y las observaciones.</p>
+
+<p><strong>Beneficio técnico:</strong> Al desnormalizar la información en una única vista, se elimina la necesidad de que el frontend construya consultas complejas con múltiples <code>JOIN</code>. La capa de presentación simplemente consulta la vista y mapea directamente sus columnas a las celdas de la planilla exportable (PDF o Excel), garantizando una correspondencia exacta con el formato institucional impreso.</p>
+
+<hr/>
+
+<h3>4.2 Vista <code>vista_planilla_equipos_portatiles</code></h3>
+
+<p><strong>Propósito:</strong> Análoga a la vista anterior, esta vista consolida la información de los equipos de tipo <strong>portátil</strong> (<code>LAPTOP</code>) con sus respectivas asignaciones, custodios y técnicos. La estructura de columnas se adapta al <strong>formulario físico impreso de control de equipos portátiles</strong> de la empresa, el cual difiere del formulario de escritorio en los periféricos relevantes (incluye bolso y dispositivo de red en lugar de regulador y monitor).</p>
+
+<p><strong>Beneficio técnico:</strong> Ambas vistas permiten que la operación de exportación desde el frontend se reduzca a una única consulta <code>SELECT * FROM vista_planilla_equipos_portatiles</code>, seguida de la generación del documento de salida. Esta arquitectura desacopla la lógica de presentación de la lógica de datos, de modo que cualquier modificación futura en la estructura de las tablas base se absorbe en la definición de la vista, sin impacto en el código del frontend.</p>
+
+<hr/>
+
+<h2>5. Seguridad de Datos (Row Level Security y Storage)</h2>
+
+<p>La arquitectura de seguridad del sistema adopta un enfoque de <strong>defensa en profundidad</strong>, implementando controles de acceso tanto a nivel del motor de base de datos como del servicio de almacenamiento de objetos.</p>
+
+<hr/>
+
+<h3>5.1 Row Level Security (RLS)</h3>
+
+<p>Se habilitó la funcionalidad de <strong>Row Level Security</strong> de PostgreSQL sobre todas las tablas del esquema público. RLS permite definir políticas de acceso a nivel de fila que el motor de base de datos evalúa de forma transparente en cada operación <code>SELECT</code>, <code>INSERT</code>, <code>UPDATE</code> y <code>DELETE</code>, independientemente de la fuente de la consulta.</p>
+
+<p>Las políticas implementadas se estructuran de la siguiente manera:</p>
+
+<ul><li><strong>Lectura (<code>SELECT</code>).</strong> Todos los usuarios autenticados poseen permisos de lectura sobre las tablas del sistema. Las consultas de lectura son necesarias tanto para técnicos como para supervisores en la operación cotidiana de consulta de inventario, historial y reportes.</li>
+
+<li><strong>Escritura (<code>INSERT</code>, <code>UPDATE</code>).</strong> Las operaciones de inserción y actualización se encuentran restringidas exclusivamente a usuarios cuyo perfil en la tabla <code>perfiles_usuarios</code> posea el campo <code>activo = true</code>. Las políticas verifican, mediante una subconsulta contra <code>perfiles_usuarios</code>, que el <code>auth.uid()</code> (identificador del usuario autenticado en la sesión de Supabase) corresponda a un perfil activo antes de autorizar la operación.</li>
+
+<li><strong>Eliminación (<code>DELETE</code>).</strong> Las políticas de RLS para eliminación se configuraron de modo restrictivo (<code>USING (false)</code>), denegando categóricamente la eliminación de registros a cualquier usuario, sin excepción. Esta restricción se complementa con los triggers de inmutabilidad descritos en la sección 3.3, proporcionando una doble barrera de protección.</li></ul>
+
+<hr/>
+
+<h3>5.2 Restricción de Roles (Técnico vs. Supervisor)</h3>
+
+<p>El sistema define dos roles operativos mediante el tipo enumerado <code>rol_usuario</code>:</p>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Rol</th><th>Permisos</th></tr></thead><tbody>
+<tr><td><strong><code>TECNICO</code></strong></td><td>Puede registrar asignaciones, actualizar el estado de los equipos, cargar documentos de actas y consultar el inventario. Las operaciones de escritura se restringen al ámbito de su competencia técnica.</td></tr>
+<tr><td><strong><code>SUPERVISOR</code></strong></td><td>Hereda todos los permisos del técnico y, adicionalmente, puede gestionar el catálogo de usuarios (activar/desactivar cuentas), acceder a reportes consolidados y ejecutar operaciones administrativas sobre el inventario.</td></tr>
+</tbody></table></div>
+
+<p>La discriminación de permisos por rol se implementa de forma combinada: las políticas de RLS validan el estado <code>activo</code> del usuario, mientras que la capa de aplicación (frontend y funciones Edge de Supabase) verifica el campo <code>rol</code> para habilitar o restringir funcionalidades específicas de la interfaz y de los endpoints de la API.</p>
+
+<hr/>
+
+<h3>5.3 Configuración del Bucket <code>actas-pdf</code> (Supabase Storage)</h3>
+
+<p>El almacenamiento de los archivos PDF de actas de entrega y devolución se gestiona mediante un <strong>bucket privado</strong> denominado <code>actas-pdf</code> en Supabase Storage, configurado con las siguientes restricciones de seguridad:</p>
+
+<div class="table-wrapper"><table>
+<thead><tr><th>Parámetro</th><th>Valor</th><th>Justificación</th></tr></thead><tbody>
+<tr><td><strong>Tamaño máximo de archivo</strong></td><td>2 MB (2.097.152 bytes)</td><td>Limita el consumo de almacenamiento y previene la carga de archivos excesivamente pesados. Esta restricción se refuerza con la constraint <code>CHECK</code> en la tabla <code>documentos_actas</code>.</td></tr>
+<tr><td><strong>Tipos MIME permitidos</strong></td><td><code>application/pdf</code></td><td>Restringe la carga exclusivamente a documentos en formato PDF, evitando la inserción de archivos ejecutables, imágenes u otros formatos no autorizados.</td></tr>
+<tr><td><strong>Política de subida (<code>INSERT</code>)</strong></td><td>Solo usuarios autenticados con perfil activo</td><td>Garantiza que únicamente los técnicos y supervisores habilitados puedan cargar documentos al bucket. La política verifica el <code>auth.uid()</code> contra la tabla <code>perfiles_usuarios</code>.</td></tr>
+<tr><td><strong>Política de lectura (<code>SELECT</code>)</strong></td><td>Todos los usuarios autenticados</td><td>Permite que cualquier usuario autenticado del sistema pueda descargar y visualizar las actas almacenadas, habilitando la consulta y verificación documental.</td></tr>
+<tr><td><strong>Política de eliminación (<code>DELETE</code>)</strong></td><td>Denegada</td><td>No se permite la eliminación de archivos del bucket, garantizando la preservación íntegra del soporte documental de cada asignación en cumplimiento del RNF05.</td></tr>
+</tbody></table></div>
+
+<div class="callout callout-important"><strong>IMPORTANTE:</strong>
+<blockquote>La validación del tamaño y del tipo MIME se aplica en <strong>tres capas independientes</strong>: la restricción <code>CHECK</code> en la tabla <code>documentos_actas</code>, la configuración del bucket en Supabase Storage y la validación del formulario en el frontend. Esta redundancia garantiza que la restricción se cumple incluso si una de las capas es eludida.</blockquote>
+
+<hr/>
+
+<div class="footer-note"><em>Documento generado como parte del Informe Técnico de Pasantías de Ingeniería en Informática — CVG Ferrominera Orinoco, C.A.</em></div>
+
+</body>
+</html>
