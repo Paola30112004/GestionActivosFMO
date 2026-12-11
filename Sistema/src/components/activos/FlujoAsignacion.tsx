@@ -17,6 +17,7 @@ import { jsPDF } from 'jspdf'
 import { supabase } from '../../lib/supabase'
 import type { EquipoTI, TrabajadorCustodio } from '../../types/database'
 import { buscarCustodioPorFicha, resolverTecnicoUUID } from '../../services/assetsService'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface FlujoAsignacionProps {
   equipoPreseleccionado?: EquipoTI
@@ -441,8 +442,8 @@ export function FlujoAsignacion({
       setTimeout(() => {
         if (onAsignacionExitosa) onAsignacionExitosa(nuevaAsignacionId)
       }, 1800)
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al procesar la asignación del activo.')
+    } catch (err: unknown) {
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo procesar la asignación del activo.'))
     } finally {
       setGuardando(false)
     }
@@ -650,7 +651,7 @@ export function FlujoAsignacion({
                     type="text"
                     value={fichaTrabajador}
                     onChange={e => setFichaTrabajador(e.target.value)}
-                    placeholder="Ej: 31159800"
+                    placeholder="Ingrese número de ficha"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 uppercase"
                   />
                   {buscandoCustodio && (

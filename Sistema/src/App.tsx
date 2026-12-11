@@ -34,6 +34,12 @@ export default function App() {
           .eq('id', session.user.id)
           .maybeSingle()
           .then(({ data: perfil }) => {
+            if (perfil && perfil.activo === false) {
+              supabase.auth.signOut().catch(() => {})
+              localStorage.removeItem(STORAGE_USER_KEY)
+              setUsuarioAutenticado(null)
+              return
+            }
             const rolFinal = perfil?.rol === 'TECNICO' ? 'TECNICO' : 'SUPERVISOR'
             const usr: UsuarioSesion = {
               id: session.user.id,

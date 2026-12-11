@@ -20,6 +20,7 @@ import {
   verificarCBNExiste
 } from '../../services/assetsService'
 import type { EquipoTI, EstadoOperativo } from '../../types/database'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface ModalRegistrarActivoProps {
   abierto: boolean
@@ -136,7 +137,7 @@ export function ModalRegistrarActivo({
         onActivoCreado(nuevo)
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al guardar el activo en la base de datos.')
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo guardar el activo. Intente nuevamente.'))
     } finally {
       setGuardando(false)
     }

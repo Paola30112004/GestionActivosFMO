@@ -20,6 +20,7 @@ import {
   Inbox
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 interface EventoAuditoria {
   id: string
@@ -336,9 +337,8 @@ export function TableroSupervisor({ onNavegar, usuario }: TableroSupervisorProps
       eventosCombinados.sort((a, b) => b.timestamp - a.timestamp)
       setEventosRecientes(eventosCombinados)
       setPaginaActual(1)
-    } catch (err: any) {
-      console.error('Error cargando datos reales del tablero:', err)
-      setErrorCarga(err.message || 'No se pudieron consultar los datos desde Supabase.')
+    } catch (err: unknown) {
+      setErrorCarga(obtenerMensajeErrorSeguro(err, 'No se pudieron consultar los datos del tablero.'))
     } finally {
       setCargando(false)
     }
@@ -750,7 +750,7 @@ export function TableroSupervisor({ onNavegar, usuario }: TableroSupervisorProps
                   setQueryBusqueda(e.target.value)
                   if (!e.target.value.trim()) setResultadosBusqueda(null)
                 }}
-                placeholder="Ej: 12345678, FMO-1234567 o ficha..."
+                placeholder="Ingrese serial, código FMO o ficha..."
                 className="w-full pl-10 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-mono placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
               />
               {queryBusqueda && (

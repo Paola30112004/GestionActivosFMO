@@ -10,6 +10,7 @@ import {
   Filter
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 interface LogItem {
   id: string
@@ -232,9 +233,8 @@ export function AuditoriaSistema() {
 
       consolidado.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       setLogs(consolidado)
-    } catch (err: any) {
-      console.error('Error cargando bitácora de auditoría:', err)
-      setErrorMsg(err.message || 'No se pudo cargar la bitácora desde Supabase.')
+    } catch (err: unknown) {
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo cargar la bitácora de auditoría.'))
     } finally {
       setLoading(false)
     }

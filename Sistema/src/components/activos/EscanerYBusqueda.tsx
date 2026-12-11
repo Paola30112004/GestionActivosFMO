@@ -21,6 +21,9 @@ import {
   buscarEquipoPorQR,
   type ResultadoBusqueda
 } from '../../services/assetsService'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
+
+const PATRON_QR_VALIDO = /^[A-Za-z0-9\-_.:/ ]{2,80}$/
 
 export interface EscanerYBusquedaProps {
   onSeleccionarEquipo: (equipoId: string) => void
@@ -57,8 +60,8 @@ export function EscanerYBusqueda({ onSeleccionarEquipo, onAbrirRegistroActivo }:
     try {
       const lista = await listarTodosEquiposConCustodio()
       setTodosLosEquipos(lista)
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al cargar el inventario de activos')
+    } catch (err: unknown) {
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo cargar el inventario de activos.'))
     } finally {
       setBuscando(false)
     }
@@ -119,13 +122,23 @@ export function EscanerYBusqueda({ onSeleccionarEquipo, onAbrirRegistroActivo }:
           qrbox: { width: 250, height: 250 }
         },
         async (decodedText) => {
-          // Éxito: Detener scanner y buscar equipo
+          // Éxito: Detener scanner, validar formato del código y buscar equipo
           await detenerScanner()
-          const equipo = await buscarEquipoPorQR(decodedText)
-          if (equipo) {
-            onSeleccionarEquipo(equipo.id)
-          } else {
-            setErrorMsg(`No se encontró ningún equipo con el código: ${decodedText}`)
+          const codigoLimpio = decodedText.trim()
+          if (!PATRON_QR_VALIDO.test(codigoLimpio)) {
+            setErrorMsg('El código QR escaneado no tiene un formato válido.')
+            return
+          }
+          try {
+            const equipo = await buscarEquipoPorQR(codigoLimpio)
+            if (equipo) {
+              onSeleccionarEquipo(equipo.id)
+            } else {
+              const vistaCodigo = codigoLimpio.length > 40 ? `${codigoLimpio.slice(0, 40)}…` : codigoLimpio
+              setErrorMsg(`No se encontró ningún equipo con el código: ${vistaCodigo}`)
+            }
+          } catch (err: unknown) {
+            setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo consultar el equipo escaneado.'))
           }
         },
         () => { /* Ignorar errores de lectura parcial */ }

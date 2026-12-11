@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { retornarEquipoATaller } from '../../services/assetsService'
 import type { EquipoTI, TrabajadorCustodio, Asignacion, EstadoOperativo } from '../../types/database'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface ModalRetornoActivoProps {
   abierto: boolean
@@ -79,7 +80,7 @@ export function ModalRetornoActivo({
       onRetornoExitoso()
       onCerrar()
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al procesar el retorno del activo a taller.')
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo procesar el retorno del activo a taller.'))
     } finally {
       setGuardando(false)
     }

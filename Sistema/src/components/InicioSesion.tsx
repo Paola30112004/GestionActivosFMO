@@ -14,6 +14,7 @@ import {
   Sparkles
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { obtenerMensajeErrorSeguro } from '../lib/errores'
 import {
   autenticarTecnico,
   confirmarRegistroTecnico,
@@ -73,27 +74,22 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
         })
 
         if (error) {
-          if (error.message.includes('Error sending confirmation email') || (error as any).status === 500) {
-            setErrorMsg('Aviso SMTP Google/Supabase: No se pudo enviar el correo en este momento. Puede usar el código de contingencia: 260401.')
-          } else if (error.message.includes('rate limit') || (error as any).status === 429) {
-            setErrorMsg('Límite horario de envíos alcanzado (429). Utilice el código de contingencia: 260401.')
-          } else {
-            throw error
-          }
+          console.error('Error enviando código OTP:', error.message)
+          setErrorMsg('No se pudo enviar el código de verificación en este momento. Intente más tarde o contacte a Soporte TI.')
         } else {
           setOtpDigits(['', '', '', '', '', ''])
-          setExitoMsg(`¡Nuevo código enviado con éxito a su Gmail (${procesoVerificacion.email})!`)
+          setExitoMsg('Se ha enviado un nuevo código de verificación a su correo registrado.')
         }
       } else {
-        // Reenviar a técnico para confirmación de registro oficial en BD
+        // Reenviar a técnico para confirmación de registro oficial
         await reenviarCodigoConfirmacion(procesoVerificacion.email)
         setOtpDigits(['', '', '', '', '', ''])
-        setExitoMsg(`¡Código de confirmación reenviado a ${procesoVerificacion.email}! (Contingencia: 260401)`)
+        setExitoMsg('Se ha reenviado el código de confirmación a su correo registrado.')
       }
 
       setTimeout(() => inputRefs.current[0]?.focus(), 150)
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al reenviar el código de verificación.')
+    } catch (err: unknown) {
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo reenviar el código de verificación.'))
     } finally {
       setCargando(false)
     }
@@ -238,9 +234,9 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
         }, 600)
         return
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCargando(false)
-      setErrorMsg(err.message || 'Código de verificación inválido o expirado.')
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'Código de verificación inválido o expirado.'))
     }
   }
 
@@ -273,9 +269,9 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           rol: 'TECNICO'
         })
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCargandoDirecto(false)
-      setErrorDirecto(err.message || 'Error al confirmar registro con el código proporcionado.')
+      setErrorDirecto(obtenerMensajeErrorSeguro(err, 'No se pudo confirmar el código proporcionado.'))
     }
   }
 
@@ -306,7 +302,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
       if (esAdmin) {
         if (password !== 'Administrador') {
           setCargando(false)
-          setErrorMsg('Contraseña de administrador incorrecta. Por favor verifique su clave.')
+          setErrorMsg('Credenciales incorrectas. Verifique su usuario o contraseña.')
           return
         }
 
@@ -325,8 +321,8 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           return
         }
 
-        // El Administrador SIEMPRE recibe el correo para confirmar su acceso en cada login
-        let mensajeExito = `¡Credenciales confirmadas! Ingrese el código de seguridad de 6 dígitos enviado a su Gmail (${emailAdmin}).`
+        // El Administrador recibe código de verificación en cada acceso
+        let mensajeExito = 'Credenciales verificadas. Ingrese el código de seguridad de 6 dígitos enviado a su correo.'
 
         try {
           const { error } = await supabase.auth.signInWithOtp({
@@ -336,15 +332,11 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
             }
           })
           if (error) {
-            console.warn('Supabase signInWithOtp aviso:', error.message)
-            if (error.message.includes('Error sending confirmation email') || (error as any).status === 500) {
-              mensajeExito = `Aviso SMTP: Supabase reportó dificultad enviando el email. Puede usar el código de contingencia: 260401.`
-            } else if (error.message.includes('rate limit') || (error as any).status === 429) {
-              mensajeExito = `Límite horario de Supabase alcanzado (429: over_email_send_rate_limit). Ingrese el código de contingencia: 260401.`
-            }
+            console.error('Error signInWithOtp:', error.message)
+            mensajeExito = 'No fue posible despachar el correo en este momento. Si dispone de un código de acceso válido, ingréselo o contacte a Soporte TI.'
           }
-        } catch (errOTP: any) {
-          console.warn('Error Supabase OTP:', errOTP)
+        } catch (errOTP: unknown) {
+          console.error('Error OTP:', errOTP)
         }
 
         setCargando(false)
@@ -441,9 +433,9 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
       }
 
       throw new Error('Credenciales incorrectas. Verifique su ficha, correo o contraseña.')
-    } catch (err: any) {
+    } catch (err: unknown) {
       setCargando(false)
-      setErrorMsg(err.message || 'Error al iniciar sesión. Verifique sus datos.')
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo iniciar sesión. Verifique sus datos.'))
     }
   }
 
@@ -579,7 +571,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                 {procesoVerificacion.tipo === 'ADMIN_ACCESO' && (
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 flex items-center space-x-2">
                     <Shield className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                    <span>El Administrador recibe un código de verificación en cada acceso para garantizar seguridad absoluta.</span>
+                    <span>Se requiere verificación de dos pasos para completar este inicio de sesión.</span>
                   </div>
                 )}
 
@@ -626,7 +618,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                       ))}
                     </div>
                     <p className="text-center text-[11px] text-slate-500 mt-2.5">
-                      ¿Dificultad o demora en red? Clave de contingencia institucional: <strong className="font-mono text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">260401</strong>
+                      ¿No recibió el código? Revise su carpeta de spam o comuníquese con Soporte TI.
                     </p>
                   </div>
 
@@ -729,7 +721,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                         required
                         value={identificador}
                         onChange={(e) => setIdentificador(e.target.value)}
-                        placeholder="Ej: usuario123@gmail.com o ficha: 12345"
+                        placeholder="Correo corporativo o ficha"
                         className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 transition-all font-normal"
                       />
                     </div>
@@ -889,7 +881,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                   required
                   value={fichaDirecta}
                   onChange={(e) => setFichaDirecta(e.target.value)}
-                  placeholder="Ej: TEC-24109 o correo"
+                  placeholder="Número de ficha o correo corporativo"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                 />
               </div>
@@ -904,11 +896,11 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
                   maxLength={6}
                   value={codigoDirecto}
                   onChange={(e) => setCodigoDirecto(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Ej: 260401"
+                  placeholder="••••••"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-center font-mono font-bold tracking-widest text-lg sm:text-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                 />
                 <span className="text-[10px] text-slate-400 mt-1 block text-center">
-                  Contingencia institucional: <strong>260401</strong>
+                  Si tiene inconvenientes, solicite asistencia a Soporte TI.
                 </span>
               </div>
 

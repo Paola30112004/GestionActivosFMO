@@ -194,7 +194,7 @@ export function DirectorioDepartamentos({ onSeleccionarEquipo }: DirectorioDepar
                 type="text"
                 value={queryTrabajador}
                 onChange={e => setQueryTrabajador(e.target.value)}
-                placeholder="Ej: 31159800 o Carlos Gómez..."
+                placeholder="Ingrese ficha o nombre del trabajador..."
                 className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
               />
             </div>

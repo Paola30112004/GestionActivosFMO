@@ -20,6 +20,7 @@ import {
   toggleEstadoTecnicoLocal,
   type TecnicoCredenciales
 } from '../../services/techniciansService'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export function GestionTecnicos() {
   const [tecnicos, setTecnicos] = useState<TecnicoCredenciales[]>([])
@@ -88,7 +89,7 @@ export function GestionTecnicos() {
 
       setTecnicos(prev => [res.tecnico, ...prev.filter(t => t.ficha_tecnico !== res.tecnico.ficha_tecnico)])
       
-      const mensaje = `¡Técnico ${res.tecnico.nombre_completo} registrado! Se ha despachado el código de 6 dígitos a ${correoFinal} para su confirmación oficial en base de datos. (Contingencia: 260401)`
+      const mensaje = `Técnico ${res.tecnico.nombre_completo} registrado correctamente.`
 
       setExitoMsg(mensaje)
       setNombreCompleto('')
@@ -99,8 +100,8 @@ export function GestionTecnicos() {
         setModalAbierto(false)
         setExitoMsg(null)
       }, 2500)
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Error al crear la cuenta del técnico.')
+    } catch (err: unknown) {
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo crear la cuenta del técnico.'))
     } finally {
       setGuardando(false)
     }
@@ -340,7 +341,7 @@ export function GestionTecnicos() {
                     required
                     value={nombreCompleto}
                     onChange={(e) => setNombreCompleto(e.target.value)}
-                    placeholder="Ej. Téc. Roberto Pérez"
+                    placeholder="Nombre y apellido completo"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>
@@ -357,7 +358,7 @@ export function GestionTecnicos() {
                     required
                     value={fichaTecnico}
                     onChange={(e) => setFichaTecnico(e.target.value.toUpperCase())}
-                    placeholder="Ej. TEC-34981"
+                    placeholder="Número de ficha"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-mono uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>
@@ -365,7 +366,7 @@ export function GestionTecnicos() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Correo Corporativo (Para recibir código de 6 dígitos)
+                  Correo Corporativo
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
@@ -373,7 +374,7 @@ export function GestionTecnicos() {
                     type="email"
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
-                    placeholder="tecnico@ferrominera.com"
+                    placeholder="Correo corporativo"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>
@@ -389,7 +390,7 @@ export function GestionTecnicos() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="•••••••••••• (Por defecto: Administrador)"
+                    placeholder="Ingrese una contraseña"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>

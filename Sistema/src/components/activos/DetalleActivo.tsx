@@ -36,6 +36,7 @@ import {
 } from '../../services/assetsService'
 import { ModalReportarFalla } from './ModalReportarFalla'
 import { ModalRetornoActivo } from './ModalRetornoActivo'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface DetalleActivoProps {
   equipoId: string
@@ -62,7 +63,7 @@ export function DetalleActivo({ equipoId, onVolver, tecnicoNombre, tecnicoId }: 
       const data = await obtenerExpedienteActivo(equipoId)
       setExpediente(data)
     } catch (err: any) {
-      setError(err.message || 'Error al cargar el expediente del activo.')
+      setError(obtenerMensajeErrorSeguro(err, 'Error al cargar el expediente del activo.'))
     } finally {
       setLoading(false)
     }

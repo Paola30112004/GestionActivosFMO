@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import type { EquipoTI, EstadoOperativo } from '../../types/database'
 import { registrarFalla } from '../../services/assetsService'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface ModalReportarFallaProps {
   equipo: EquipoTI
@@ -117,7 +118,7 @@ export function ModalReportarFalla({
         onClose()
       }, 1500)
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al registrar el diagnóstico técnico.')
+      setErrorMsg(obtenerMensajeErrorSeguro(err, 'No se pudo registrar el diagnóstico técnico.'))
     } finally {
       setGuardando(false)
     }

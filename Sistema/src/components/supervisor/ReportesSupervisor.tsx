@@ -23,6 +23,7 @@ import {
   type FiltroTipoReporte,
   type FiltroEstadoReporte
 } from '../../services/reportesService'
+import { obtenerMensajeErrorSeguro } from '../../lib/errores'
 
 export interface ReportesSupervisorProps {
   usuario?: {
@@ -73,10 +74,10 @@ export function ReportesSupervisor({ usuario }: ReportesSupervisorProps) {
       const { filas: dataFilas, resumen: dataResumen } = await cargarDatosReporte(tipoReporte, estadoReporte)
       setFilas(dataFilas)
       setResumen(dataResumen)
-    } catch (err: any) {
+    } catch (err: unknown) {
       setNotificacion({
         tipo: 'error',
-        texto: `Error consultando inventario en Supabase: ${err.message || 'Sin detalles'}`
+        texto: obtenerMensajeErrorSeguro(err, 'No se pudo consultar el inventario en este momento.')
       })
     } finally {
       setCargandoDatos(false)
@@ -136,11 +137,10 @@ export function ReportesSupervisor({ usuario }: ReportesSupervisorProps) {
         tipo: 'ok',
         texto: `Planilla Excel generada (${filasFrescas.length} equipos + hoja Resumen Ejecutivo): ${nombreArchivo}`
       })
-    } catch (err: any) {
-      console.error('Error generando Excel:', err)
+    } catch (err: unknown) {
       setNotificacion({
         tipo: 'error',
-        texto: `Error generando Excel: ${err.message || 'Error inesperado'}`
+        texto: obtenerMensajeErrorSeguro(err, 'No se pudo generar el archivo Excel.')
       })
     } finally {
       setGenerandoTipo(null)
@@ -182,11 +182,10 @@ export function ReportesSupervisor({ usuario }: ReportesSupervisorProps) {
         tipo: 'ok',
         texto: `Reporte PDF oficial generado (${filasFrescas.length} equipos con trazabilidad y firmas): ${nombreArchivo}`
       })
-    } catch (err: any) {
-      console.error('Error generando PDF:', err)
+    } catch (err: unknown) {
       setNotificacion({
         tipo: 'error',
-        texto: `Error generando PDF: ${err.message || 'Error inesperado'}`
+        texto: obtenerMensajeErrorSeguro(err, 'No se pudo generar el reporte PDF.')
       })
     } finally {
       setGenerandoTipo(null)

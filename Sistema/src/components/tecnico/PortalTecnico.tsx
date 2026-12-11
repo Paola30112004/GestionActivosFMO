@@ -43,7 +43,7 @@ export function PortalTecnico({ onCerrarSesion, usuario }: PortalTecnicoProps) {
   const [modalRegistroAbierto, setModalRegistroAbierto] = useState(false)
 
   const nombreTecnico = usuario?.nombre_completo || 'Técnico de Campo'
-  const fichaTecnico = usuario?.ficha_tecnico || 'TEC-24109'
+  const fichaTecnico = usuario?.ficha_tecnico || 'SIN-FICHA'
 
   const itemsMenu: {
     id: VistaTecnico | 'registro'
