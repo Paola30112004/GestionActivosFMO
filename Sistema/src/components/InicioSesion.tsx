@@ -19,7 +19,6 @@ import {
   autenticarTecnico,
   confirmarRegistroTecnico,
   reenviarCodigoConfirmacion,
-  buscarTecnicoPorIdentificador,
   type TecnicoCredenciales
 } from '../services/techniciansService'
 
@@ -354,7 +353,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
         return
       }
 
-      // 2. Verificación de técnicos / operadores que no son administrador
+      // 2. Verificación unificada de técnicos / operadores (por ficha o correo contra Supabase Auth)
       const tecnicoAuth = await autenticarTecnico(idLimpio, password)
 
       if (tecnicoAuth) {
@@ -362,13 +361,9 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           throw new Error('Esta cuenta ha sido desactivada por el Administrador. Contacte a Soporte.')
         }
 
-        // Subcaso 2A: El técnico aún NO ha confirmado su código de 6 dígitos en la base de datos
-        // Debe confirmarlo para quedar oficialmente registrado en la base de datos (si la verificación está activa)
+        // Subcaso 2A: El técnico aún NO ha confirmado su código de 6 dígitos en Supabase Auth.
+        // No reenviamos automáticamente el código para no invalidar el que ya recibió en su correo.
         if (VERIFICACION_GMAIL_ACTIVA && !tecnicoAuth.confirmado) {
-          try {
-            await reenviarCodigoConfirmacion(tecnicoAuth.correo)
-          } catch {}
-
           setCargando(false)
           setProcesoVerificacion({
             tipo: 'TECNICO_CONFIRMACION_BD',
@@ -376,13 +371,12 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
             tecnico: tecnicoAuth
           })
           setOtpDigits(['', '', '', '', '', ''])
-          setExitoMsg(`¡Bienvenido! Para quedar oficialmente registrado en la base de datos, ingrese el código de 6 dígitos enviado a su correo (${tecnicoAuth.correo}).`)
+          setExitoMsg(`¡Bienvenido! Ingrese el código de 6 dígitos enviado a su correo (${tecnicoAuth.correo}) para activar su cuenta. Si no lo tiene, pulse "Reenviar código".`)
           setTimeout(() => inputRefs.current[0]?.focus(), 150)
           return
         }
 
-        // Subcaso 2B: El técnico YA está confirmado en la base de datos
-        // Entra directamente con contraseña sin pedir código
+        // Subcaso 2B: El técnico YA está confirmado en Supabase Auth
         setCargando(false)
         if (onLoginExitoso) {
           onLoginExitoso({
@@ -393,61 +387,6 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           })
         }
         return
-      }
-
-      // 3. Fallback con Supabase Auth si es correo
-      if (idLimpio.includes('@')) {
-        const correoNormalizado = idLimpio.toLowerCase()
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-          email: correoNormalizado,
-          password
-        })
-
-        if (!authError && authData.user) {
-          const { data: perfil } = await supabase
-            .from('perfiles_usuarios')
-            .select('*')
-            .eq('id', authData.user.id)
-            .maybeSingle()
-
-          if (!perfil) {
-            await supabase.auth.signOut().catch(() => {})
-            throw new Error('Esta cuenta no tiene un perfil autorizado en la base de datos.')
-          }
-
-          if (perfil.activo === false) {
-            await supabase.auth.signOut().catch(() => {})
-            throw new Error('Esta cuenta ha sido desactivada por el Administrador. Contacte a Soporte.')
-          }
-
-          const rolFinal = perfil.rol === 'SUPERVISOR' ? 'SUPERVISOR' : 'TECNICO'
-          setCargando(false)
-          if (onLoginExitoso) {
-            onLoginExitoso({
-              id: authData.user.id,
-              identificador: perfil.ficha_tecnico || authData.user.email || correoNormalizado,
-              nombre_completo: perfil.nombre_completo || 'Analista Soporte',
-              rol: rolFinal
-            })
-          }
-          return
-        } else if (authError?.message?.toLowerCase().includes('email not confirmed')) {
-          // El correo de Supabase Auth requiere confirmación
-          const tecLocal = await buscarTecnicoPorIdentificador(correoNormalizado)
-          try {
-            await reenviarCodigoConfirmacion(correoNormalizado)
-          } catch {}
-          setCargando(false)
-          setProcesoVerificacion({
-            tipo: 'TECNICO_CONFIRMACION_BD',
-            email: correoNormalizado,
-            tecnico: tecLocal || undefined
-          })
-          setOtpDigits(['', '', '', '', '', ''])
-          setExitoMsg(`Para quedar oficialmente registrado en la base de datos, ingrese el código de 6 dígitos enviado a ${correoNormalizado}.`)
-          setTimeout(() => inputRefs.current[0]?.focus(), 150)
-          return
-        }
       }
 
       throw new Error('Credenciales incorrectas. Verifique su ficha, correo o contraseña.')

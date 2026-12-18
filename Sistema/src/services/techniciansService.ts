@@ -65,7 +65,6 @@ export async function listarTecnicos(): Promise<TecnicoCredenciales[]> {
       nombre_completo: nombreFinal,
       ficha_tecnico: fichaLimpia || (r.rol === 'SUPERVISOR' ? 'FMO-ADMIN' : 'SIN-FICHA'),
       correo: correoFinal,
-      password: previo?.password,
       rol: (r.rol as RolUsuario) || 'TECNICO',
       activo: Boolean(r.activo),
       confirmado: previo?.confirmado !== undefined ? previo.confirmado : true,
@@ -214,13 +213,12 @@ export async function registrarNuevoTecnico(datos: {
     throw new Error('No se pudo confirmar el guardado del técnico en la base de datos. Intente nuevamente.')
   }
 
-  // 3. Persistir metadatos locales (correo y estado de confirmación)
+  // 3. Persistir solo metadatos no sensibles en caché local (nunca contraseñas)
   const nuevoTecnico: TecnicoCredenciales = {
     id: nuevoId,
     nombre_completo: datos.nombre_completo.trim(),
     ficha_tecnico: fichaNormalizada,
     correo: correoLimpio,
-    password: passwordFinal,
     rol: datos.rol || 'TECNICO',
     activo: true,
     confirmado: false, // Requiere verificación del código de 6 dígitos
@@ -268,8 +266,7 @@ export async function buscarTecnicoPorIdentificador(identificador: string): Prom
         id: remoto.id,
         nombre_completo: remoto.nombre_completo,
         ficha_tecnico: remoto.ficha_tecnico,
-        correo: `${remoto.ficha_tecnico.toLowerCase()}@ferrominera.com`,
-        password: 'Administrador',
+        correo: '',
         rol: remoto.rol as RolUsuario,
         activo: remoto.activo,
         confirmado: true,
@@ -298,7 +295,27 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
     (t.correo && t.correo.toUpperCase() === idLimpio)
   )
 
-  const emailDestino = tec?.correo || (identificadorOEmail.includes('@') ? identificadorOEmail : `${identificadorOEmail.toLowerCase()}@ferrominera.com`)
+  // Resolver correo real desde la BD (RPC) cuando el usuario ingresa su ficha en vez del correo
+  let emailDestino = identificadorOEmail.includes('@') ? identificadorOEmail.trim().toLowerCase() : ''
+
+  if (!emailDestino) {
+    try {
+      const { data: correoRpc } = await supabase.rpc('obtener_correo_por_ficha', {
+        p_ficha: idLimpio
+      })
+      if (typeof correoRpc === 'string' && correoRpc.includes('@')) {
+        emailDestino = correoRpc.trim().toLowerCase()
+      }
+    } catch {}
+  }
+
+  if (!emailDestino && tec?.correo && !tec.correo.endsWith('@ferrominera.com')) {
+    emailDestino = tec.correo.trim().toLowerCase()
+  }
+
+  if (!emailDestino) {
+    throw new Error('No se encontró el correo asociado a esa ficha. Ingrese directamente su correo electrónico registrado.')
+  }
 
   let verifiedUserId: string | undefined
   let verifiedMeta: Record<string, any> | undefined
@@ -504,11 +521,14 @@ export async function toggleEstadoTecnicoLocal(id: string, nuevoEstado: boolean)
 }
 
 /**
- * Validar credenciales de un técnico para login.
- * Exige que el usuario exista realmente en la tabla perfiles_usuarios de Supabase.
+ * Validar credenciales de un técnico para login (por correo o por ficha).
+ * Valida directamente contra Supabase Auth y exige perfil activo en perfiles_usuarios.
  */
 export async function autenticarTecnico(identificador: string, passwordIngresada: string): Promise<TecnicoCredenciales | null> {
-  const idLimpio = identificador.trim().toUpperCase()
+  const idRaw = identificador.trim()
+  const idLimpio = idRaw.toUpperCase()
+  const esCorreo = idRaw.includes('@')
+
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
   const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
 
@@ -518,44 +538,34 @@ export async function autenticarTecnico(identificador: string, passwordIngresada
       (t.correo && t.correo.toUpperCase() === idLimpio)
   )
 
-  // 1. Verificar OBLIGATORIAMENTE que el técnico exista en Supabase (perfiles_usuarios)
+  // 1. Resolver el correo real del usuario
+  let correoTecnico = esCorreo ? idRaw.toLowerCase() : ''
   let remoto: any = null
-  try {
-    if (!identificador.includes('@')) {
-      const { data } = await supabase
-        .from('perfiles_usuarios')
-        .select('*')
-        .ilike('ficha_tecnico', idLimpio)
-        .maybeSingle()
-      remoto = data
+
+  if (!esCorreo) {
+    // Buscamos la ficha en perfiles_usuarios
+    const { data: perfilPorFicha } = await supabase
+      .from('perfiles_usuarios')
+      .select('*')
+      .ilike('ficha_tecnico', idLimpio)
+      .maybeSingle()
+
+    if (!perfilPorFicha) {
+      // No existe esa ficha en perfiles_usuarios -> limpiar caché obsoleta y rechazar
+      if (localMatch) {
+        const depurada = listaLocal.filter((t) => t.id !== localMatch.id)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(depurada))
+      }
+      return null
     }
 
-    if (!remoto && localMatch?.id) {
-      const { data } = await supabase
-        .from('perfiles_usuarios')
-        .select('*')
-        .eq('id', localMatch.id)
-        .maybeSingle()
-      remoto = data
+    if (perfilPorFicha.activo === false) {
+      throw new Error('Esta cuenta ha sido desactivada por el Administrador. Contacte a Soporte.')
     }
-  } catch (err) {
-    console.warn('Error validando técnico en Supabase:', err)
-    return null
-  }
 
-  // Si no existe en la base de datos de Supabase, rechazar el acceso y limpiar caché local obsoleta
-  if (!remoto) {
-    if (localMatch) {
-      const depurada = listaLocal.filter((t) => t.id !== localMatch.id)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(depurada))
-    }
-    return null
-  }
+    remoto = perfilPorFicha
 
-  // 1. Resolver correo real desde BD (por RPC si ingresó ficha) o desde identificador
-  let correoTecnico = identificador.includes('@') ? identificador.trim().toLowerCase() : ''
-
-  if (!correoTecnico) {
+    // Obtener el correo real desde auth.users mediante RPC
     try {
       const { data: correoRpc } = await supabase.rpc('obtener_correo_por_ficha', {
         p_ficha: idLimpio
@@ -563,49 +573,71 @@ export async function autenticarTecnico(identificador: string, passwordIngresada
       if (typeof correoRpc === 'string' && correoRpc.includes('@')) {
         correoTecnico = correoRpc.trim().toLowerCase()
       }
-    } catch {
-      // RPC opcional si aún no se ha creado en Supabase
+    } catch {}
+
+    if (!correoTecnico && localMatch?.correo && !localMatch.correo.endsWith('@ferrominera.com')) {
+      correoTecnico = localMatch.correo.trim().toLowerCase()
+    }
+
+    if (!correoTecnico) {
+      throw new Error('Para ingresar desde este dispositivo, utilice su correo electrónico registrado y su contraseña.')
     }
   }
 
-  if (!correoTecnico && localMatch?.correo && !localMatch.correo.endsWith('@ferrominera.com')) {
-    correoTecnico = localMatch.correo.trim().toLowerCase()
-  }
+  // 2. Validar correo + contraseña directamente contra Supabase Auth (única fuente de verdad)
+  const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+    email: correoTecnico,
+    password: passwordIngresada
+  })
 
-  // 2. Validar contraseña contra Supabase Auth si se conoce el correo real
-  let confirmadoEnAuth = localMatch?.confirmado ?? true
-  if (correoTecnico) {
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email: correoTecnico,
-      password: passwordIngresada
-    })
-
-    if (!authError && authData.user) {
-      confirmadoEnAuth = true
-    } else if (authError?.message?.toLowerCase().includes('email not confirmed')) {
-      // Cuenta creada en Supabase Auth pendiente de confirmar su código de 6 dígitos
-      if (localMatch?.password && localMatch.password !== passwordIngresada) {
-        return null
-      }
-      confirmadoEnAuth = false
-    } else {
-      // Contraseña incorrecta o cuenta inexistente en Supabase Auth
-      return null
+  if (!authError && authData.user) {
+    // Contraseña válida y correo ya confirmado -> verificar perfil en perfiles_usuarios
+    if (!remoto) {
+      const { data: perfilPorId } = await supabase
+        .from('perfiles_usuarios')
+        .select('*')
+        .eq('id', authData.user.id)
+        .maybeSingle()
+      remoto = perfilPorId
     }
-  } else {
-    // Si ingresó solo con ficha desde otro dispositivo sin RPC de correo configurado,
-    // pedirle que ingrese con su correo electrónico registrado
-    throw new Error('Para ingresar desde este dispositivo, utilice su correo electrónico registrado y su contraseña.')
+
+    if (!remoto) {
+      await supabase.auth.signOut().catch(() => {})
+      throw new Error('Esta cuenta no tiene un perfil autorizado en la base de datos.')
+    }
+
+    if (remoto.activo === false) {
+      await supabase.auth.signOut().catch(() => {})
+      throw new Error('Esta cuenta ha sido desactivada por el Administrador. Contacte a Soporte.')
+    }
+
+    return {
+      id: remoto.id,
+      nombre_completo: remoto.nombre_completo,
+      ficha_tecnico: remoto.ficha_tecnico || localMatch?.ficha_tecnico || correoTecnico,
+      correo: correoTecnico,
+      rol: (remoto.rol as RolUsuario) || 'TECNICO',
+      activo: true,
+      confirmado: true,
+      created_at: remoto.created_at
+    }
   }
 
-  return {
-    id: remoto.id,
-    nombre_completo: remoto.nombre_completo,
-    ficha_tecnico: remoto.ficha_tecnico || localMatch?.ficha_tecnico || idLimpio,
-    correo: correoTecnico,
-    rol: (remoto.rol as RolUsuario) || 'TECNICO',
-    activo: Boolean(remoto.activo),
-    confirmado: confirmadoEnAuth,
-    created_at: remoto.created_at
+  // Si Supabase Auth responde "Email not confirmed", la contraseña SÍ coincidió pero falta confirmar el código OTP
+  const msgAuth = (authError?.message || '').toLowerCase()
+  const codeAuth = (authError as any)?.code?.toLowerCase?.() || ''
+  if (msgAuth.includes('email not confirmed') || codeAuth === 'email_not_confirmed') {
+    return {
+      id: remoto?.id || localMatch?.id || '',
+      nombre_completo: remoto?.nombre_completo || localMatch?.nombre_completo || 'Analista Técnico',
+      ficha_tecnico: remoto?.ficha_tecnico || localMatch?.ficha_tecnico || idLimpio,
+      correo: correoTecnico,
+      rol: (remoto?.rol as RolUsuario) || 'TECNICO',
+      activo: remoto ? Boolean(remoto.activo) : true,
+      confirmado: false,
+      created_at: remoto?.created_at || new Date().toISOString()
+    }
   }
+
+  return null
 }
