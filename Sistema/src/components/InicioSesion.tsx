@@ -409,13 +409,23 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
             .eq('id', authData.user.id)
             .maybeSingle()
 
-          const rolFinal = perfil?.rol === 'TECNICO' ? 'TECNICO' : 'SUPERVISOR'
+          if (!perfil) {
+            await supabase.auth.signOut().catch(() => {})
+            throw new Error('Esta cuenta no tiene un perfil autorizado en la base de datos.')
+          }
+
+          if (perfil.activo === false) {
+            await supabase.auth.signOut().catch(() => {})
+            throw new Error('Esta cuenta ha sido desactivada por el Administrador. Contacte a Soporte.')
+          }
+
+          const rolFinal = perfil.rol === 'SUPERVISOR' ? 'SUPERVISOR' : 'TECNICO'
           setCargando(false)
           if (onLoginExitoso) {
             onLoginExitoso({
               id: authData.user.id,
-              identificador: perfil?.ficha_tecnico || authData.user.email || idLimpio,
-              nombre_completo: perfil?.nombre_completo || 'Analista Soporte',
+              identificador: perfil.ficha_tecnico || authData.user.email || idLimpio,
+              nombre_completo: perfil.nombre_completo || 'Analista Soporte',
               rol: rolFinal
             })
           }

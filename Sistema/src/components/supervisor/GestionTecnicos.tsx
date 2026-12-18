@@ -70,26 +70,30 @@ export function GestionTecnicos() {
     setErrorMsg(null)
     setExitoMsg(null)
 
-    if (!nombreCompleto.trim() || !fichaTecnico.trim()) {
-      setErrorMsg('Nombre completo y número de ficha son obligatorios.')
+    if (!nombreCompleto.trim() || !fichaTecnico.trim() || !correo.trim()) {
+      setErrorMsg('Nombre completo, número de ficha y correo electrónico son obligatorios.')
+      return
+    }
+
+    if (password.trim().length < 6) {
+      setErrorMsg('La contraseña inicial debe tener al menos 6 caracteres.')
       return
     }
 
     try {
       setGuardando(true)
 
-      const correoFinal = correo.trim() || `${fichaTecnico.trim().toLowerCase()}@ferrominera.com`
       const res = await registrarNuevoTecnico({
         nombre_completo: nombreCompleto.trim(),
         ficha_tecnico: fichaTecnico.trim().toUpperCase(),
-        correo: correoFinal,
-        password: password.trim() || 'Administrador',
+        correo: correo.trim().toLowerCase(),
+        password: password.trim(),
         rol: 'TECNICO'
       })
 
       await cargarTecnicos()
       
-      const mensaje = `Técnico ${res.tecnico.nombre_completo} registrado en Supabase. Se envió el código de 6 dígitos a ${res.tecnico.correo}.`
+      const mensaje = `Técnico ${res.tecnico.nombre_completo} guardado en la base de datos. Se envió el código de 6 dígitos a ${res.tecnico.correo}.`
 
       setExitoMsg(mensaje)
       setNombreCompleto('')
@@ -366,15 +370,16 @@ export function GestionTecnicos() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Correo Corporativo
+                  Correo Electrónico <span className="text-red-600">*</span>
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                   <input
                     type="email"
+                    required
                     value={correo}
                     onChange={(e) => setCorreo(e.target.value)}
-                    placeholder="Correo corporativo"
+                    placeholder="Correo donde recibirá el código de 6 dígitos"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>
@@ -382,15 +387,17 @@ export function GestionTecnicos() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Contraseña Inicial de Acceso
+                  Contraseña Inicial de Acceso <span className="text-red-600">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                   <input
                     type="password"
+                    required
+                    minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Ingrese una contraseña"
+                    placeholder="Mínimo 6 caracteres"
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs sm:text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
                   />
                 </div>

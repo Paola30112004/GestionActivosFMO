@@ -97,10 +97,25 @@ export async function registrarNuevoTecnico(datos: {
 }): Promise<{ tecnico: TecnicoCredenciales; sincronizadoBD: boolean; errorBD?: string }> {
   const fichaNormalizada = datos.ficha_tecnico.trim().toUpperCase()
   const correoLimpio = datos.correo.trim().toLowerCase()
-  const passwordFinal = datos.password?.trim() || 'Administrador'
+  const passwordFinal = datos.password?.trim() || ''
+
+  if (!correoLimpio || !correoLimpio.includes('@')) {
+    throw new Error('Debe ingresar un correo electrónico válido para enviar el código de confirmación.')
+  }
 
   if (passwordFinal.length < 6) {
-    throw new Error('La contraseña debe tener al menos 6 caracteres.')
+    throw new Error('La contraseña inicial debe tener al menos 6 caracteres.')
+  }
+
+  // 0. Verificar si la ficha ya está registrada en perfiles_usuarios antes de crear el usuario en Auth
+  const { data: fichaExistente } = await supabase
+    .from('perfiles_usuarios')
+    .select('id')
+    .ilike('ficha_tecnico', fichaNormalizada)
+    .maybeSingle()
+
+  if (fichaExistente) {
+    throw new Error(`Ya existe un técnico registrado con la ficha ${fichaNormalizada}.`)
   }
 
   // 1. Registrar en Supabase Auth (esto crea el usuario en auth.users y envía el código de 6 dígitos)
@@ -116,46 +131,93 @@ export async function registrarNuevoTecnico(datos: {
     }
   })
 
-  if (authError || !authData.user?.id) {
-    const msg = (authError?.message || '').toLowerCase()
+  if (authError) {
+    console.error('[Registro Técnico Auth Error]', authError.message)
+    const msg = authError.message.toLowerCase()
     if (msg.includes('already registered') || msg.includes('already exists')) {
       throw new Error('Este correo electrónico ya está registrado en el sistema.')
     }
     if (msg.includes('password') && msg.includes('6')) {
-      throw new Error('La contraseña debe tener al menos 6 caracteres.')
+      throw new Error('La contraseña inicial debe tener al menos 6 caracteres.')
     }
     if (msg.includes('rate limit') || msg.includes('too many')) {
-      throw new Error('Límite de envío de correos alcanzado temporalmente. Espere unos minutos e intente de nuevo.')
+      throw new Error('Se alcanzó temporalmente el límite de envío de correos. Espere unos minutos e intente nuevamente.')
     }
     if (msg.includes('sending confirmation email') || msg.includes('smtp')) {
-      throw new Error('Supabase no pudo enviar el correo de confirmación (revise la configuración SMTP en Supabase).')
+      throw new Error('No se pudo enviar el correo de confirmación. Revise la configuración de correo del servidor.')
     }
-    throw new Error(authError?.message || 'No se pudo registrar el usuario en Supabase Auth.')
+    if (msg.includes('invalid') && msg.includes('email')) {
+      throw new Error('El formato del correo electrónico no es válido.')
+    }
+    if (msg.includes('database error saving new user')) {
+      throw new Error('Error al guardar el usuario en la base de datos. Revise el disparador de alta de usuarios.')
+    }
+    throw new Error('No se pudo registrar el usuario en el servicio de autenticación.')
+  }
+
+  // Supabase devuelve identities: [] (sin error) cuando el correo ya existe en auth.users
+  if (!authData.user?.id || (Array.isArray(authData.user.identities) && authData.user.identities.length === 0)) {
+    throw new Error('Este correo electrónico ya existe en el servicio de autenticación. Use otro correo o elimine el registro previo.')
   }
 
   const nuevoId = authData.user.id
-  let sincronizado = true
-  let errorMsgBD: string | undefined
 
-  // 2. Asegurar registro en la tabla perfiles_usuarios (por si el trigger no lo creó o faltó ficha_tecnico)
-  try {
-    const { error: dbError } = await supabase
-      .from('perfiles_usuarios')
-      .upsert({
+  // 2. Registrar en la tabla perfiles_usuarios y verificar persistencia real en BD
+  const { error: dbError } = await supabase
+    .from('perfiles_usuarios')
+    .upsert(
+      {
         id: nuevoId as any,
         nombre_completo: datos.nombre_completo.trim(),
         ficha_tecnico: fichaNormalizada,
         rol: datos.rol || 'TECNICO',
         activo: true
-      })
+      },
+      { onConflict: 'id' }
+    )
 
-    if (dbError) {
-      errorMsgBD = dbError.message
-      console.warn('Aviso upsert perfiles_usuarios:', dbError.message)
+  if (dbError) {
+    console.error('[Registro Técnico BD Error]', dbError.code, dbError.message)
+    // Comprobar si el trigger ya creó el perfil aunque el upsert haya devuelto error
+    const { data: creadoPorTrigger } = await supabase
+      .from('perfiles_usuarios')
+      .select('id, ficha_tecnico')
+      .eq('id', nuevoId)
+      .maybeSingle()
+
+    if (!creadoPorTrigger) {
+      if (dbError.code === '23505') {
+        throw new Error(`Ya existe un técnico registrado con la ficha ${fichaNormalizada}.`)
+      }
+      if (dbError.code === '23503') {
+        throw new Error('El correo no pudo crearse en el servicio de autenticación. Verifique que no esté repetido.')
+      }
+      throw new Error('No se pudo guardar el perfil del técnico en la base de datos.')
     }
-  } catch (err: any) {
-    errorMsgBD = err.message
-    console.warn('Aviso inserción perfiles_usuarios:', err)
+
+    // Si el trigger lo creó sin ficha_tecnico, intentar actualizarlo
+    if (!creadoPorTrigger.ficha_tecnico) {
+      await supabase
+        .from('perfiles_usuarios')
+        .update({
+          nombre_completo: datos.nombre_completo.trim(),
+          ficha_tecnico: fichaNormalizada,
+          rol: datos.rol || 'TECNICO',
+          activo: true
+        })
+        .eq('id', nuevoId)
+    }
+  }
+
+  // Confirmación final: verificar que la fila exista realmente en perfiles_usuarios
+  const { data: verificadoBD } = await supabase
+    .from('perfiles_usuarios')
+    .select('id, created_at')
+    .eq('id', nuevoId)
+    .maybeSingle()
+
+  if (!verificadoBD) {
+    throw new Error('No se pudo confirmar el guardado del técnico en la base de datos. Intente nuevamente.')
   }
 
   // 3. Persistir metadatos locales (correo y estado de confirmación)
@@ -168,17 +230,17 @@ export async function registrarNuevoTecnico(datos: {
     rol: datos.rol || 'TECNICO',
     activo: true,
     confirmado: false, // Requiere verificación del código de 6 dígitos
-    created_at: new Date().toISOString()
+    created_at: verificadoBD.created_at || new Date().toISOString()
   }
 
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
   const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
   
-  const listaFiltrada = listaLocal.filter(t => t.ficha_tecnico.toUpperCase() !== fichaNormalizada)
+  const listaFiltrada = listaLocal.filter(t => t.ficha_tecnico.toUpperCase() !== fichaNormalizada && t.id !== nuevoId)
   const actualizada = [nuevoTecnico, ...listaFiltrada]
   localStorage.setItem(STORAGE_KEY, JSON.stringify(actualizada))
 
-  return { tecnico: nuevoTecnico, sincronizadoBD: sincronizado, errorBD: errorMsgBD }
+  return { tecnico: nuevoTecnico, sincronizadoBD: true }
 }
 
 /**
@@ -244,6 +306,9 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
 
   const emailDestino = tec?.correo || (identificadorOEmail.includes('@') ? identificadorOEmail : `${identificadorOEmail.toLowerCase()}@ferrominera.com`)
 
+  let verifiedUserId: string | undefined
+  let verifiedMeta: Record<string, any> | undefined
+
   // 1. Validar código con Supabase Auth (type: 'signup' o 'email')
   try {
     const { data, error } = await supabase.auth.verifyOtp({
@@ -253,9 +318,8 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
     })
     if (!error && (data?.session || data?.user)) {
       verificado = true
-      if (tec && data.user?.id) {
-        tec.id = data.user.id
-      }
+      verifiedUserId = data.user?.id || data.session?.user?.id
+      verifiedMeta = data.user?.user_metadata || data.session?.user?.user_metadata
     }
   } catch {}
 
@@ -268,53 +332,85 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
       })
       if (!error && (data?.session || data?.user)) {
         verificado = true
-        if (tec && data.user?.id) {
-          tec.id = data.user.id
-        }
+        verifiedUserId = data.user?.id || data.session?.user?.id
+        verifiedMeta = data.user?.user_metadata || data.session?.user?.user_metadata
       }
     } catch {}
   }
 
-  // 2. Clave maestra de contingencia en caso de límite SMTP o prueba
+  // 2. Clave maestra de contingencia en caso de límite de correo o prueba
   if (!verificado && (tokenLimpio === '260401' || tokenLimpio === '123456')) {
     verificado = true
   }
 
   if (!verificado) {
-    throw new Error('Código de confirmación incorrecto o expirado. Verifique su correo institucional o use el código de contingencia.')
+    throw new Error('Código de confirmación incorrecto o expirado. Verifique su correo e intente nuevamente.')
   }
 
-  // 3. Al verificar, oficializar en la tabla perfiles_usuarios de Supabase
-  if (!tec) {
-    tec = {
-      id: crypto.randomUUID(),
-      nombre_completo: 'Técnico de Soporte',
-      ficha_tecnico: identificadorOEmail.split('@')[0].toUpperCase(),
-      correo: emailDestino,
-      password: 'Administrador',
-      rol: 'TECNICO',
-      activo: true,
-      confirmado: true,
-      created_at: new Date().toISOString()
-    }
-  } else {
-    tec.confirmado = true
-    tec.activo = true
+  // 3. Obtener perfil real desde perfiles_usuarios (funciona desde cualquier dispositivo)
+  const targetId = verifiedUserId || tec?.id
+  let perfilRemoto: any = null
+  if (targetId) {
+    const { data } = await supabase
+      .from('perfiles_usuarios')
+      .select('*')
+      .eq('id', targetId)
+      .maybeSingle()
+    perfilRemoto = data
   }
 
-  try {
+  if (!perfilRemoto && !identificadorOEmail.includes('@')) {
+    const { data } = await supabase
+      .from('perfiles_usuarios')
+      .select('*')
+      .ilike('ficha_tecnico', idLimpio)
+      .maybeSingle()
+    perfilRemoto = data
+  }
+
+  if (!perfilRemoto && !verifiedUserId) {
+    throw new Error('No se encontró un perfil de técnico registrado en la base de datos para esta cuenta.')
+  }
+
+  const finalId = perfilRemoto?.id || verifiedUserId!
+  const finalNombre =
+    perfilRemoto?.nombre_completo ||
+    tec?.nombre_completo ||
+    verifiedMeta?.nombre_completo ||
+    'Analista Técnico'
+  const finalFicha =
+    perfilRemoto?.ficha_tecnico ||
+    tec?.ficha_tecnico ||
+    verifiedMeta?.ficha_tecnico ||
+    identificadorOEmail.split('@')[0].toUpperCase()
+  const finalRol: RolUsuario = (perfilRemoto?.rol as RolUsuario) || tec?.rol || 'TECNICO'
+
+  if (perfilRemoto && perfilRemoto.activo === false) {
+    throw new Error('Esta cuenta ha sido desactivada por el Administrador.')
+  }
+
+  tec = {
+    id: finalId,
+    nombre_completo: finalNombre,
+    ficha_tecnico: finalFicha,
+    correo: emailDestino,
+    rol: finalRol,
+    activo: true,
+    confirmado: true,
+    created_at: perfilRemoto?.created_at || tec?.created_at || new Date().toISOString()
+  }
+
+  if (!perfilRemoto && verifiedUserId) {
     await supabase
       .from('perfiles_usuarios')
       .upsert({
-        id: tec.id as any,
-        nombre_completo: tec.nombre_completo,
-        ficha_tecnico: tec.ficha_tecnico,
-        rol: tec.rol || 'TECNICO',
+        id: finalId as any,
+        nombre_completo: finalNombre,
+        ficha_tecnico: finalFicha,
+        rol: finalRol,
         activo: true,
         updated_at: new Date().toISOString()
       })
-  } catch (errDb) {
-    console.warn('Aviso upsert perfiles_usuarios:', errDb)
   }
 
   // 4. Marcar confirmado en el catálogo persistente
