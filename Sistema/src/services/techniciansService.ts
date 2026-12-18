@@ -96,38 +96,48 @@ export async function registrarNuevoTecnico(datos: {
   rol?: RolUsuario
 }): Promise<{ tecnico: TecnicoCredenciales; sincronizadoBD: boolean; errorBD?: string }> {
   const fichaNormalizada = datos.ficha_tecnico.trim().toUpperCase()
+  const correoLimpio = datos.correo.trim().toLowerCase()
   const passwordFinal = datos.password?.trim() || 'Administrador'
-  let nuevoId: string = crypto.randomUUID()
-  let sincronizado = false
-  let errorMsgBD: string | undefined
 
-  // 1. Registrar en Supabase Auth (esto envía el código de 6 dígitos al correo del técnico)
-  try {
-    const { data: authData, error: authError } = await authAdminClient.auth.signUp({
-      email: datos.correo.trim(),
-      password: passwordFinal,
-      options: {
-        data: {
-          nombre_completo: datos.nombre_completo.trim(),
-          ficha_tecnico: fichaNormalizada,
-          rol: datos.rol || 'TECNICO'
-        }
-      }
-    })
-
-    if (!authError && authData.user?.id) {
-      nuevoId = authData.user.id
-      sincronizado = true
-    } else if (authError) {
-      errorMsgBD = authError.message
-      console.warn('Supabase Auth signUp aviso:', authError.message)
-    }
-  } catch (err: any) {
-    errorMsgBD = err.message
-    console.warn('Aviso Auth SignUp:', err.message)
+  if (passwordFinal.length < 6) {
+    throw new Error('La contraseña debe tener al menos 6 caracteres.')
   }
 
-  // 2. Intentar registrar preliminarmente en la tabla perfiles_usuarios
+  // 1. Registrar en Supabase Auth (esto crea el usuario en auth.users y envía el código de 6 dígitos)
+  const { data: authData, error: authError } = await authAdminClient.auth.signUp({
+    email: correoLimpio,
+    password: passwordFinal,
+    options: {
+      data: {
+        nombre_completo: datos.nombre_completo.trim(),
+        ficha_tecnico: fichaNormalizada,
+        rol: datos.rol || 'TECNICO'
+      }
+    }
+  })
+
+  if (authError || !authData.user?.id) {
+    const msg = (authError?.message || '').toLowerCase()
+    if (msg.includes('already registered') || msg.includes('already exists')) {
+      throw new Error('Este correo electrónico ya está registrado en el sistema.')
+    }
+    if (msg.includes('password') && msg.includes('6')) {
+      throw new Error('La contraseña debe tener al menos 6 caracteres.')
+    }
+    if (msg.includes('rate limit') || msg.includes('too many')) {
+      throw new Error('Límite de envío de correos alcanzado temporalmente. Espere unos minutos e intente de nuevo.')
+    }
+    if (msg.includes('sending confirmation email') || msg.includes('smtp')) {
+      throw new Error('Supabase no pudo enviar el correo de confirmación (revise la configuración SMTP en Supabase).')
+    }
+    throw new Error(authError?.message || 'No se pudo registrar el usuario en Supabase Auth.')
+  }
+
+  const nuevoId = authData.user.id
+  let sincronizado = true
+  let errorMsgBD: string | undefined
+
+  // 2. Asegurar registro en la tabla perfiles_usuarios (por si el trigger no lo creó o faltó ficha_tecnico)
   try {
     const { error: dbError } = await supabase
       .from('perfiles_usuarios')
@@ -139,19 +149,21 @@ export async function registrarNuevoTecnico(datos: {
         activo: true
       })
 
-    if (!dbError) {
-      sincronizado = true
+    if (dbError) {
+      errorMsgBD = dbError.message
+      console.warn('Aviso upsert perfiles_usuarios:', dbError.message)
     }
   } catch (err: any) {
+    errorMsgBD = err.message
     console.warn('Aviso inserción perfiles_usuarios:', err)
   }
 
-  // 3. Persistir en la lista local con confirmado: false (esperando su código de 6 dígitos)
+  // 3. Persistir metadatos locales (correo y estado de confirmación)
   const nuevoTecnico: TecnicoCredenciales = {
     id: nuevoId,
     nombre_completo: datos.nombre_completo.trim(),
     ficha_tecnico: fichaNormalizada,
-    correo: datos.correo.trim(),
+    correo: correoLimpio,
     password: passwordFinal,
     rol: datos.rol || 'TECNICO',
     activo: true,

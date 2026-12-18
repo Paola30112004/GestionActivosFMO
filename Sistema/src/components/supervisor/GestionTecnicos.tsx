@@ -87,9 +87,9 @@ export function GestionTecnicos() {
         rol: 'TECNICO'
       })
 
-      setTecnicos(prev => [res.tecnico, ...prev.filter(t => t.ficha_tecnico !== res.tecnico.ficha_tecnico)])
+      await cargarTecnicos()
       
-      const mensaje = `Técnico ${res.tecnico.nombre_completo} registrado correctamente.`
+      const mensaje = `Técnico ${res.tecnico.nombre_completo} registrado en Supabase. Se envió el código de 6 dígitos a ${res.tecnico.correo}.`
 
       setExitoMsg(mensaje)
       setNombreCompleto('')
