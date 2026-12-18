@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import type { TrabajadorCustodio, Asignacion, EquipoTI } from '../../types/database'
 import { listarGerencias } from '../../services/assetsService'
+import { LISTA_GERENCIAS_FMO } from '../../constants/gerenciasFMO'
 
 export interface DirectorioDepartamentosProps {
   onSeleccionarEquipo?: (equipoId: string) => void
@@ -36,30 +37,18 @@ export function DirectorioDepartamentos({ onSeleccionarEquipo }: DirectorioDepar
   const [cargando, setCargando] = useState(false)
   const [custodioPazYSalvo, setCustodioPazYSalvo] = useState<CustodioConEquipos | null>(null)
 
-  // Cargar gerencias disponibles
+  // Cargar gerencias disponibles combinando el catálogo oficial de FMO con las registradas en BD
   useEffect(() => {
     const cargarG = async () => {
       try {
-        const lista = await listarGerencias()
-        if (lista.length > 0) {
-          setGerencias(lista)
-          setGerenciaSeleccionada(lista[0])
-        } else {
-          // Gerencias predeterminadas institucionales de CVG Ferrominera
-          const defaults = [
-            'Gerencia de Telemática e Informática',
-            'Gerencia de Operaciones Mineras',
-            'Gerencia de Planta de Concentración',
-            'Gerencia de Ferrocarril',
-            'Gerencia de Mantenimiento',
-            'Gerencia de Calidad y Procesos',
-            'Presidencia y Dirección General'
-          ]
-          setGerencias(defaults)
-          setGerenciaSeleccionada(defaults[0])
-        }
+        const listaBD = await listarGerencias()
+        const combinadas = Array.from(new Set([...LISTA_GERENCIAS_FMO, ...listaBD]))
+        setGerencias(combinadas)
+        setGerenciaSeleccionada(combinadas[0] || '')
       } catch (err) {
         console.warn('Error listando gerencias:', err)
+        setGerencias(LISTA_GERENCIAS_FMO)
+        setGerenciaSeleccionada(LISTA_GERENCIAS_FMO[0] || '')
       }
     }
     cargarG()

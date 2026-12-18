@@ -33,8 +33,8 @@ interface ProcesoVerificacion {
   tecnico?: TecnicoCredenciales
 }
 
-// Interruptor temporal para pruebas: cambiar a true para reactivar el código OTP por Gmail
-const VERIFICACION_GMAIL_ACTIVA = false
+// Verificación OTP por correo activa para el acceso de administrador y confirmación de técnicos
+const VERIFICACION_GMAIL_ACTIVA = true
 
 export function InicioSesion({ onLoginExitoso }: LoginProps) {
   const [identificador, setIdentificador] = useState('')
@@ -166,6 +166,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
       if (procesoVerificacion.tipo === 'ADMIN_ACCESO') {
         const emailAdmin = procesoVerificacion.email
         let verificado = false
+        let adminUserId: string | undefined
 
         // Intentar verifyOtp tipo email
         try {
@@ -176,6 +177,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           })
           if (!error && (data?.session || data?.user)) {
             verificado = true
+            adminUserId = data?.user?.id || data?.session?.user?.id
           }
         } catch {}
 
@@ -189,6 +191,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
             })
             if (!error && (data?.session || data?.user)) {
               verificado = true
+              adminUserId = data?.user?.id || data?.session?.user?.id
             }
           } catch {}
         }
@@ -205,6 +208,7 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
         setCargando(false)
         if (onLoginExitoso) {
           onLoginExitoso({
+            id: adminUserId || '73216240-cffa-42f7-9195-ffe1e4ffe211',
             identificador: emailAdmin,
             nombre_completo: 'Administrador TI',
             rol: 'SUPERVISOR'

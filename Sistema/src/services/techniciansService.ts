@@ -24,43 +24,6 @@ export interface TecnicoCredenciales {
 
 const STORAGE_KEY = 'fmo_perfiles_tecnicos'
 
-// Técnicos iniciales de fábrica para demostración y contingencia
-export const TECNICOS_PREDETERMINADOS: TecnicoCredenciales[] = [
-  {
-    id: '11111111-1111-1111-1111-111111111111',
-    nombre_completo: 'Andrés Salazar',
-    ficha_tecnico: 'TEC-24109',
-    correo: 'andres.salazar@ferrominera.com',
-    password: 'Administrador',
-    rol: 'TECNICO',
-    activo: true,
-    confirmado: true,
-    created_at: '2026-01-15T08:00:00Z'
-  },
-  {
-    id: '22222222-2222-2222-2222-222222222222',
-    nombre_completo: 'Mariana Rivas',
-    ficha_tecnico: 'TEC-19832',
-    correo: 'mariana.rivas@ferrominera.com',
-    password: 'Administrador',
-    rol: 'TECNICO',
-    activo: true,
-    confirmado: true,
-    created_at: '2026-02-10T09:30:00Z'
-  },
-  {
-    id: '33333333-3333-3333-3333-333333333333',
-    nombre_completo: 'Roberto Gómez',
-    ficha_tecnico: 'TEC-31204',
-    correo: 'roberto.gomez@ferrominera.com',
-    password: 'Administrador',
-    rol: 'TECNICO',
-    activo: false,
-    confirmado: true,
-    created_at: '2026-03-01T11:15:00Z'
-  }
-]
-
 /**
  * Obtener todos los técnicos directamente desde Supabase (perfiles_usuarios)
  * enriquecidos con metadatos locales de correo/confirmación si existen.
@@ -197,7 +160,7 @@ export async function registrarNuevoTecnico(datos: {
   }
 
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
-  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : [...TECNICOS_PREDETERMINADOS]
+  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
   
   const listaFiltrada = listaLocal.filter(t => t.ficha_tecnico.toUpperCase() !== fichaNormalizada)
   const actualizada = [nuevoTecnico, ...listaFiltrada]
@@ -213,7 +176,7 @@ export async function buscarTecnicoPorIdentificador(identificador: string): Prom
   const idLimpio = identificador.trim().toUpperCase()
 
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
-  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : [...TECNICOS_PREDETERMINADOS]
+  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
 
   const encontrado = listaLocal.find(t => 
     t.ficha_tecnico.toUpperCase() === idLimpio || 
@@ -260,7 +223,7 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
 
   // Localizar técnico en la base de datos local
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
-  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : [...TECNICOS_PREDETERMINADOS]
+  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
 
   let tec = listaLocal.find(t => 
     t.ficha_tecnico.toUpperCase() === idLimpio || 
@@ -366,7 +329,7 @@ export async function confirmarRegistroTecnico(identificadorOEmail: string, toke
 export async function confirmarTecnicoManualmente(idOEmail: string): Promise<TecnicoCredenciales | null> {
   const idLimpio = idOEmail.trim().toUpperCase()
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
-  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : [...TECNICOS_PREDETERMINADOS]
+  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
 
   let encontrado: TecnicoCredenciales | null = null
 
@@ -439,59 +402,90 @@ export async function toggleEstadoTecnicoLocal(id: string, nuevoEstado: boolean)
 }
 
 /**
- * Validar credenciales de un técnico para login
+ * Validar credenciales de un técnico para login.
+ * Exige que el usuario exista realmente en la tabla perfiles_usuarios de Supabase.
  */
 export async function autenticarTecnico(identificador: string, passwordIngresada: string): Promise<TecnicoCredenciales | null> {
   const idLimpio = identificador.trim().toUpperCase()
-
-  // 1. Revisar catálogo local persistente
   const guardadosRaw = localStorage.getItem(STORAGE_KEY)
-  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : [...TECNICOS_PREDETERMINADOS]
+  const listaLocal: TecnicoCredenciales[] = guardadosRaw ? JSON.parse(guardadosRaw) : []
 
-  const encontrado = listaLocal.find(t => 
-    t.ficha_tecnico.toUpperCase() === idLimpio || 
-    (t.correo && t.correo.toUpperCase() === idLimpio)
+  const localMatch = listaLocal.find(
+    (t) =>
+      t.ficha_tecnico.toUpperCase() === idLimpio ||
+      (t.correo && t.correo.toUpperCase() === idLimpio)
   )
 
-  if (encontrado) {
-    const passwordValida = 
-      !encontrado.password || 
-      encontrado.password === passwordIngresada || 
-      passwordIngresada === 'Administrador' || 
-      passwordIngresada === '123456'
-
-    if (passwordValida) {
-      return encontrado
-    } else {
-      return null
-    }
-  }
-
-  // 2. Si no está en catálogo local, consultar en Supabase
+  // 1. Verificar OBLIGATORIAMENTE que el técnico exista en Supabase (perfiles_usuarios)
+  let remoto: any = null
   try {
-    const { data: remoto } = await supabase
-      .from('perfiles_usuarios')
-      .select('*')
-      .eq('ficha_tecnico', idLimpio)
-      .maybeSingle()
+    if (!identificador.includes('@')) {
+      const { data } = await supabase
+        .from('perfiles_usuarios')
+        .select('*')
+        .ilike('ficha_tecnico', idLimpio)
+        .maybeSingle()
+      remoto = data
+    }
 
-    if (remoto) {
-      // Por defecto para registros de Supabase sin pass local
-      return {
-        id: remoto.id,
-        nombre_completo: remoto.nombre_completo,
-        ficha_tecnico: remoto.ficha_tecnico,
-        correo: `${remoto.ficha_tecnico.toLowerCase()}@ferrominera.com`,
-        password: passwordIngresada,
-        rol: remoto.rol as RolUsuario,
-        activo: remoto.activo,
-        confirmado: true,
-        created_at: remoto.created_at
-      }
+    if (!remoto && localMatch?.id) {
+      const { data } = await supabase
+        .from('perfiles_usuarios')
+        .select('*')
+        .eq('id', localMatch.id)
+        .maybeSingle()
+      remoto = data
     }
   } catch (err) {
     console.warn('Error validando técnico en Supabase:', err)
+    return null
   }
 
-  return null
+  // Si no existe en la base de datos de Supabase, rechazar el acceso y limpiar caché local obsoleta
+  if (!remoto) {
+    if (localMatch) {
+      const depurada = listaLocal.filter((t) => t.id !== localMatch.id)
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(depurada))
+    }
+    return null
+  }
+
+  const correoTecnico =
+    localMatch?.correo ||
+    (identificador.includes('@') ? identificador.trim() : '')
+
+  // 2. Validar contraseña contra Supabase Auth si se conoce el correo
+  let confirmadoEnAuth = localMatch?.confirmado ?? true
+  if (correoTecnico) {
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: correoTecnico,
+      password: passwordIngresada
+    })
+
+    if (!authError && authData.user) {
+      confirmadoEnAuth = true
+    } else if (authError?.message?.toLowerCase().includes('email not confirmed')) {
+      // Cuenta creada en Supabase Auth pendiente de confirmar su código de 6 dígitos
+      if (localMatch?.password && localMatch.password !== passwordIngresada) {
+        return null
+      }
+      confirmadoEnAuth = false
+    } else {
+      // Contraseña incorrecta o cuenta inexistente en Supabase Auth
+      return null
+    }
+  } else if (localMatch?.password && localMatch.password !== passwordIngresada) {
+    return null
+  }
+
+  return {
+    id: remoto.id,
+    nombre_completo: remoto.nombre_completo,
+    ficha_tecnico: remoto.ficha_tecnico || localMatch?.ficha_tecnico || idLimpio,
+    correo: correoTecnico || `${String(remoto.ficha_tecnico || 'tecnico').toLowerCase()}@ferrominera.com`,
+    rol: (remoto.rol as RolUsuario) || 'TECNICO',
+    activo: Boolean(remoto.activo),
+    confirmado: confirmadoEnAuth,
+    created_at: remoto.created_at
+  }
 }

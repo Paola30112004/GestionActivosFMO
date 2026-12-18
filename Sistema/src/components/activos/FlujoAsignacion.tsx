@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase'
 import type { EquipoTI, TrabajadorCustodio } from '../../types/database'
 import { buscarCustodioPorFicha, resolverTecnicoUUID } from '../../services/assetsService'
 import { obtenerMensajeErrorSeguro } from '../../lib/errores'
+import { GRUPOS_GERENCIAS_FMO, LISTA_GERENCIAS_FMO } from '../../constants/gerenciasFMO'
 
 export interface FlujoAsignacionProps {
   equipoPreseleccionado?: EquipoTI
@@ -677,13 +678,25 @@ export function FlujoAsignacion({
                 <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
                   Gerencia / Departamento *
                 </label>
-                <input
-                  type="text"
+                <select
                   value={gerenciaTrabajador}
                   onChange={e => setGerenciaTrabajador(e.target.value)}
-                  placeholder="Ej: Gerencia de Telemática"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-                />
+                >
+                  <option value="">Seleccione una gerencia...</option>
+                  {gerenciaTrabajador && !LISTA_GERENCIAS_FMO.includes(gerenciaTrabajador) && (
+                    <option value={gerenciaTrabajador}>{gerenciaTrabajador}</option>
+                  )}
+                  {GRUPOS_GERENCIAS_FMO.map(grupo => (
+                    <optgroup key={grupo.grupo} label={grupo.grupo}>
+                      {grupo.gerencias.map(g => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
               </div>
             </div>
 
