@@ -58,20 +58,14 @@ export async function listarTecnicos(): Promise<TecnicoCredenciales[]> {
         ? 'Administrador'
         : (nombreRaw || 'Usuario TI')
 
-    const correoFinal =
-      previo?.correo ||
-      (nombreRaw.includes('@')
-        ? nombreRaw
-        : fichaLimpia
-          ? `${fichaLimpia.toLowerCase()}@ferrominera.com`
-          : 'soporte.ti@ferrominera.com')
+    const correoFinal = previo?.correo || (nombreRaw.includes('@') ? nombreRaw : '')
 
     return {
       id: r.id,
       nombre_completo: nombreFinal,
       ficha_tecnico: fichaLimpia || (r.rol === 'SUPERVISOR' ? 'FMO-ADMIN' : 'SIN-FICHA'),
       correo: correoFinal,
-      password: previo?.password || 'Administrador',
+      password: previo?.password,
       rol: (r.rol as RolUsuario) || 'TECNICO',
       activo: Boolean(r.activo),
       confirmado: previo?.confirmado !== undefined ? previo.confirmado : true,
@@ -558,11 +552,27 @@ export async function autenticarTecnico(identificador: string, passwordIngresada
     return null
   }
 
-  const correoTecnico =
-    localMatch?.correo ||
-    (identificador.includes('@') ? identificador.trim() : '')
+  // 1. Resolver correo real desde BD (por RPC si ingresó ficha) o desde identificador
+  let correoTecnico = identificador.includes('@') ? identificador.trim().toLowerCase() : ''
 
-  // 2. Validar contraseña contra Supabase Auth si se conoce el correo
+  if (!correoTecnico) {
+    try {
+      const { data: correoRpc } = await supabase.rpc('obtener_correo_por_ficha', {
+        p_ficha: idLimpio
+      })
+      if (typeof correoRpc === 'string' && correoRpc.includes('@')) {
+        correoTecnico = correoRpc.trim().toLowerCase()
+      }
+    } catch {
+      // RPC opcional si aún no se ha creado en Supabase
+    }
+  }
+
+  if (!correoTecnico && localMatch?.correo && !localMatch.correo.endsWith('@ferrominera.com')) {
+    correoTecnico = localMatch.correo.trim().toLowerCase()
+  }
+
+  // 2. Validar contraseña contra Supabase Auth si se conoce el correo real
   let confirmadoEnAuth = localMatch?.confirmado ?? true
   if (correoTecnico) {
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -582,15 +592,17 @@ export async function autenticarTecnico(identificador: string, passwordIngresada
       // Contraseña incorrecta o cuenta inexistente en Supabase Auth
       return null
     }
-  } else if (localMatch?.password && localMatch.password !== passwordIngresada) {
-    return null
+  } else {
+    // Si ingresó solo con ficha desde otro dispositivo sin RPC de correo configurado,
+    // pedirle que ingrese con su correo electrónico registrado
+    throw new Error('Para ingresar desde este dispositivo, utilice su correo electrónico registrado y su contraseña.')
   }
 
   return {
     id: remoto.id,
     nombre_completo: remoto.nombre_completo,
     ficha_tecnico: remoto.ficha_tecnico || localMatch?.ficha_tecnico || idLimpio,
-    correo: correoTecnico || `${String(remoto.ficha_tecnico || 'tecnico').toLowerCase()}@ferrominera.com`,
+    correo: correoTecnico,
     rol: (remoto.rol as RolUsuario) || 'TECNICO',
     activo: Boolean(remoto.activo),
     confirmado: confirmadoEnAuth,

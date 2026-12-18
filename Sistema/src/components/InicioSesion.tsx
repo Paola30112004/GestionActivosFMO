@@ -397,8 +397,9 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
 
       // 3. Fallback con Supabase Auth si es correo
       if (idLimpio.includes('@')) {
+        const correoNormalizado = idLimpio.toLowerCase()
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-          email: idLimpio,
+          email: correoNormalizado,
           password
         })
 
@@ -424,23 +425,26 @@ export function InicioSesion({ onLoginExitoso }: LoginProps) {
           if (onLoginExitoso) {
             onLoginExitoso({
               id: authData.user.id,
-              identificador: perfil.ficha_tecnico || authData.user.email || idLimpio,
+              identificador: perfil.ficha_tecnico || authData.user.email || correoNormalizado,
               nombre_completo: perfil.nombre_completo || 'Analista Soporte',
               rol: rolFinal
             })
           }
           return
-        } else if (authError?.message?.includes('Email not confirmed')) {
+        } else if (authError?.message?.toLowerCase().includes('email not confirmed')) {
           // El correo de Supabase Auth requiere confirmación
-          const tecLocal = await buscarTecnicoPorIdentificador(idLimpio)
+          const tecLocal = await buscarTecnicoPorIdentificador(correoNormalizado)
+          try {
+            await reenviarCodigoConfirmacion(correoNormalizado)
+          } catch {}
           setCargando(false)
           setProcesoVerificacion({
             tipo: 'TECNICO_CONFIRMACION_BD',
-            email: idLimpio,
+            email: correoNormalizado,
             tecnico: tecLocal || undefined
           })
           setOtpDigits(['', '', '', '', '', ''])
-          setExitoMsg(`Para quedar oficialmente registrado en la base de datos, ingrese el código de 6 dígitos enviado a ${idLimpio}.`)
+          setExitoMsg(`Para quedar oficialmente registrado en la base de datos, ingrese el código de 6 dígitos enviado a ${correoNormalizado}.`)
           setTimeout(() => inputRefs.current[0]?.focus(), 150)
           return
         }
